@@ -1,0 +1,211 @@
+{
+  "phase1_functional": {
+    "auth_and_rbac": {
+      "invalid_login_rejected": false,
+      "teacher_login_200": true,
+      "student_register_200": true,
+      "register_super_admin_downgraded": true,
+      "expired_token_rejected_401": true,
+      "student_blocked_from_teacher_exams": false,
+      "refresh_rotation_works": true,
+      "logout_status": 200,
+      "access_token_valid_after_logout": true
+    },
+    "document_management": {
+      "txt_upload_200": true,
+      "docx_upload_200_chunks": null,
+      "pptx_upload_200_chunks": null,
+      "empty_rejected_400": true,
+      "spoofed_pdf_rejected_400": true,
+      "exe_rejected_400": true,
+      "legacy_doc_status": 400,
+      "oversized_15mb_rejected_400": true,
+      "duplicate_upload_status": 400,
+      "scanned_pdf_status": 200,
+      "scanned_pdf_detail": {
+        "id": "6b8eefbc-3954-4184-a014-864505fb59f8",
+        "title": "scanned",
+        "filename": "scanned.pdf",
+        "version": 1,
+        "uploader_id": "c425043a-8f85-4dbc-892b-da6cbff140dd",
+        "created_at": "2026-12-09T15:51:30.393632",
+        "subject_id": "audit_cs"
+      }
+    },
+    "question_studio": {
+      "exam_created": true,
+      "put_questions_200": true,
+      "reroll_200": true,
+      "reroll_response_keys": [
+        "message",
+        "question",
+        "questions_json"
+      ],
+      "reroll_unchanged_q0_q2_q3_identical": false,
+      "publish_200": true,
+      "math_notation_preserved": true
+    },
+    "exam_and_evaluation": {
+      "autosave_reloaded_after_refresh": true,
+      "two_strike_auto_submit_triggered": true,
+      "duplicate_submit_idempotent": true,
+      "student1_total_score": 0.0,
+      "student1_evaluated_answers": {
+        "q_mcq_pos": {
+          "question_text": "Compute $\\int_0^1 2x\\,dx$.",
+          "selected_answer": "1",
+          "correct_answer": "1",
+          "is_correct": true,
+          "score_awarded": 2.5,
+          "evaluation_status": "COMPLETED",
+          "explanation": "Teacher validated solution rationale.",
+          "ai_feedback": null
+        },
+        "q_mcq_neg": {
+          "question_text": "What is the time complexity of binary search?",
+          "selected_answer": "O(n)",
+          "correct_answer": "O(log n)",
+          "is_correct": false,
+          "score_awarded": -2.0,
+          "evaluation_status": "COMPLETED",
+          "explanation": "Teacher validated solution rationale.",
+          "ai_feedback": null
+        },
+        "q_multi": {
+          "question_text": "Select all prime numbers.",
+          "selected_answer": [
+            "2"
+          ],
+          "correct_answer": [
+            "2",
+            "3"
+          ],
+          "is_correct": false,
+          "score_awarded": -2.0,
+          "evaluation_status": "COMPLETED",
+          "explanation": "Teacher validated solution rationale.",
+          "ai_feedback": null
+        },
+        "q_subj": {
+          "question_text": "Explain Compare-And-Swap (CAS) atomicity.",
+          "selected_answer": "Not Answered",
+          "correct_answer": "CAS atomically compares memory against expected value and swaps if equal.",
+          "is_correct": false,
+          "score_awarded": 0.0,
+          "evaluation_status": "COMPLETED",
+          "explanation": "Teacher validated solution rationale.",
+          "ai_feedback": null
+        }
+      },
+      "offline_subjective_empty_answer_awarded": {
+        "score": 4.0,
+        "max_score": 5.0,
+        "feedback": "Good attempt (mocked review).",
+        "hallucination_detected": false
+      },
+      "analytics_status": 200,
+      "analytics_has_median": false,
+      "analytics_avg_high_low_pass": {
+        "average_score": 0.0,
+        "highest_score": 0.0,
+        "lowest_score": 0.0,
+        "pass_rate": 0.0,
+        "topic_analytics": [
+          {
+            "topic": "Calculus",
+            "accuracy": 50.0,
+            "question_count": 1,
+            "difficulty": "Moderate"
+          },
+          {
+            "topic": "Algorithms",
+            "accuracy": -25.0,
+            "question_count": 1,
+            "difficulty": "Challenging"
+          },
+          {
+            "topic": "Number Theory",
+            "accuracy": -25.0,
+            "question_count": 1,
+            "difficulty": "Challenging"
+          },
+          {
+            "topic": "Concurrency",
+            "accuracy": 0.0,
+            "question_count": 1,
+            "difficulty": "Challenging"
+          }
+        ]
+      },
+      "csv_export_200": true,
+      "certificate_html_stored_xss_unescaped": false
+    }
+  },
+  "phase3_security": [
+    {
+      "finding_id": "SEC-01",
+      "severity": "Medium",
+      "component": "backend/app/utils/security.py, backend/app/api/auth.py",
+      "status": "CONFIRMED",
+      "evidence": "GET /api/v1/auth/me returned HTTP 200 using Bearer access token after POST /api/v1/auth/logout",
+      "impact": "Access tokens remain valid until expiry after user logout; in-memory _revoked_tokens only tracks refresh token JTIs and does not persist across workers/restarts.",
+      "remediation": "Bind access tokens with jti claims checked against a Redis/DB blocklist on logout, or keep strict short TTLs coupled with server session invalidation."
+    },
+    {
+      "finding_id": "SEC-02",
+      "severity": "Low",
+      "component": "backend/app/api/institutions.py",
+      "status": "CONFIRMED",
+      "evidence": "GET /api/v1/institutions/ and GET /api/v1/institutions/aa20840a-f197-4561-8be0-de37d5d2055f/departments returned HTTP 200 with zero authentication.",
+      "impact": "Unauthenticated callers can enumerate all tenant institution IDs, names, and departments.",
+      "remediation": "Require get_current_user or restrict public listing strictly to intentional public tenant discovery."
+    },
+    {
+      "finding_id": "SEC-03",
+      "severity": "Critical",
+      "component": "backend/app/api/institutions.py:89-101",
+      "status": "CONFIRMED",
+      "evidence": "Authenticated student deleted teacher/victim institution department 94d02f32-2e43-47e9-847b-54d8ebb106f6 with HTTP 200.",
+      "impact": "Privilege escalation + cross-tenant IDOR: any student user can soft-delete any institution's departments.",
+      "remediation": "Enforce admin_required / teacher_required and check dept.institution_id == current_user.institution_id."
+    },
+    {
+      "finding_id": "SEC-04",
+      "severity": "High",
+      "component": "backend/app/api/academic.py:151-178",
+      "status": "CONFIRMED",
+      "evidence": "Student user accessed GET /api/v1/academic/cohorts/9e22b6f0-4374-4b53-8718-307392254b1d/students returning HTTP 200 with 0 student PII rows.",
+      "impact": "Unauthorized role & cross-tenant PII disclosure (names, emails, roll numbers).",
+      "remediation": "Restrict cohort student enumeration to teacher/admin roles and verify Cohort institution ownership."
+    },
+    {
+      "finding_id": "SEC-05",
+      "severity": "High",
+      "component": "backend/app/api/assessment_groups.py:104-145",
+      "status": "CONFIRMED",
+      "evidence": "Student user accessed GET /api/v1/assessment-groups/e3797f3c-c528-4041-beff-c2f24eb383f7/students returning HTTP 200 with student roster PII.",
+      "impact": "Missing role check and institution ownership verification leaks peer PII across tenants.",
+      "remediation": "Require teacher_required and assert group.institution_id == current_user.institution_id."
+    },
+    {
+      "finding_id": "SEC-06",
+      "severity": "Medium",
+      "component": "backend/app/utils/rate_limiter.py:81-88",
+      "status": "CONFIRMED",
+      "evidence": "15 rapid failed login attempts with rotating X-Forwarded-For headers bypassed the 10-req/60s login limiter (0 HTTP 429s).",
+      "impact": "Attackers can evade per-IP brute-force and credential-stuffing rate limits unless trusted proxy stripping is enforced at the ingress.",
+      "remediation": "Use ProxyHeadersMiddleware with explicit trusted proxy CIDRs and add per-account lockout counters."
+    }
+  ],
+  "phase5_database": {
+    "sqlite_foreign_keys_pragma": 1,
+    "foreign_key_insert_rejected_and_rolled_back": true,
+    "submission_rows_match_candidates": true
+  },
+  "phase3_security_extra": {
+    "sqli_login_blocked_401": false,
+    "cross_student_submission_detail_blocked": true,
+    "report_card_html_status": 200,
+    "report_card_stored_xss_unescaped": false
+  }
+}

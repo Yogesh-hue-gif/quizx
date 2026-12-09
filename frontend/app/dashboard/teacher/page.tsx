@@ -332,7 +332,7 @@ export default function TeacherDashboard() {
 
     let ws: WebSocket | null = null;
     try {
-      const wsUrl = getWebSocketUrl(`/attempts/ws/teacher/${liveProctorExam.id}`);
+      const wsUrl = getWebSocketUrl(`/api/v1/attempts/ws/teacher/${liveProctorExam.id}?token=${encodeURIComponent(token)}`);
       ws = new WebSocket(wsUrl);
 
       ws.onmessage = (event) => {

@@ -1,0 +1,375 @@
+%% Springer Nature (SN Computer Science) Journal Template (sn-jnl)
+%% Compile with: pdflatex -> bibtex/pdflatex -> pdflatex (using sn-jnl.cls)
+
+\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}
+
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage{mathrsfs}
+\usepackage{textcomp}
+\usepackage{manyfoot}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{url}
+
+\graphicspath{{paper/figures/}}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\raggedbottom
+
+\begin{document}
+
+\title[Quix: A Scalable, AI-Augmented Online Assessment Platform]{Quix: A Scalable, AI-Augmented Online Assessment and Live Proctoring Platform}
+
+\author*[1]{\fnm{Meet} \sur{Dutta}}\email{meetdutta001@gmail.com}
+
+\affil*[1]{\orgdiv{Department of Computer Engineering}, \orgname{Savitribai Phule Pune University (SPPU)}, \orgaddress{\city{Pune}, \state{Maharashtra}, \country{India}}}
+
+\abstract{Online assessment systems have become foundational infrastructure in modern higher education and technical certification. However, conventional examination platforms often struggle with burst concurrency at synchronized exam boundaries, lack curriculum-grounded automated question synthesis, and remain susceptible to client-side telemetry storms, race conditions on final grading, and access-control gaps. This paper presents \textbf{Quix}, a full-stack, multi-tenant Software-as-a-Service (SaaS) online examination and live proctoring platform built on a decoupled Python (FastAPI/Uvicorn ASGI, SQLAlchemy, Alembic) backend and a Next.js 15/TypeScript frontend. Quix integrates Retrieval-Augmented Generation (RAG) over an institutional Knowledge Base for syllabus-aligned question authoring, a resilient candidate examination Head-Up Display (HUD) with KaTeX mathematical rendering, and a hybrid concurrency-control architecture combining per-submission locking, optimistic concurrency control (OCC) autosaving, Compare-And-Swap (CAS) grading mutual exclusion, and a deterministic 2-strike tab-switch state machine with teacher-authorized controlled reattempts. Empirical verification demonstrates 141/141 passing automated backend verification suites and 12/12 compiled frontend routes. Under live Uvicorn benchmarks (isolated SQLite WAL, single worker), the platform sustains 100\% data integrity (zero lost answers, zero cross-student contamination, and zero duplicate rows) across progressive cohorts from $N=10$ to $N=200$ simultaneous candidates, resolves $N=101$ concurrent realistic cohort workflows with 0\% HTTP 5xx errors, reduces teacher live-monitor database load to a constant $O(1)$ query footprint of 7 queries up to $N=200$ ($10.46\text{ ms}$), and delivers authenticated WebSocket proctoring relay alerts in $2.65\text{ ms}$ round-trip latency.}
+
+\keywords{Online Examination System, Retrieval-Augmented Generation (RAG), Live Proctoring, Optimistic Concurrency Control, Multi-Tenant SaaS, Next.js, Automated Verification}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+The rapid digitization of higher education, accelerated by global shifts toward hybrid and remote learning models, has transformed online assessment from an optional convenience into mission-critical academic infrastructure. Universities, coaching institutes, and corporate certification bodies increasingly depend on web-based examination platforms for formative quizzes, mid-semester evaluations, and high-stakes summative assessments. Unlike standard content-delivery web applications where user traffic arrives smoothly over time, online examinations exhibit extreme temporal synchronization: hundreds of candidates authenticate simultaneously, fetch assessment bundles at the scheduled start boundary, emit periodic presence and proctoring telemetry, and commit final submissions within a narrow closing window.
+
+Conventional Learning Management Systems (LMS) and generic quiz builders frequently treat assessment as a secondary module bolted onto a course-management core. Consequently, institutions encounter three recurring operational bottlenecks. First, \emph{manual authoring overhead} forces educators to draft and format assessments manually from lecture slides and institutional notes, while naive Large Language Model (LLM) prompts without corpus grounding suffer from syllabus drift and factual hallucination. Second, \emph{weak examination integrity} arises when web forms lack real-time visibility telemetry, whereas intrusive desktop lockdown browsers create accessibility friction on student-owned devices. Third, \emph{concurrency and state fragility} under burst load leads to duplicate attempt rows, lost autosave updates, ungraded timeout transitions, frontend polling/heartbeat storms, and race conditions when automated proctoring or deadline sweeps collide with manual submissions.
+
+Furthermore, multi-campus academic institutions operate across diverse device ecosystems and geographical timezones, requiring strict tenant isolation alongside deterministic UTC deadline enforcement. There is therefore a clear engineering need for a production-oriented assessment platform that unifies multi-tenant institutional governance, curriculum-grounded RAG question synthesis, low-bandwidth browser proctoring, and formally guarded state transitions within a single verifiable architecture.
+
+To address these requirements, we present \textbf{Quix}, whose primary contributions are summarized as follows:
+\begin{itemize}
+    \item \textbf{Multi-Tenant SaaS Architecture:} An isolated institutional hierarchy linking Institutions, Workspaces, Academic structures, Student Directories, and Assessment Groups with strict tenant scoping at the API boundary.
+    \item \textbf{Curriculum-Grounded AI/RAG Authoring:} A thread-safe Knowledge Base ingestion and Retrieval-Augmented Generation pipeline coupled with a Paper Studio interface for human-in-the-loop question review, editing, and subjective evaluation.
+    \item \textbf{Resilient Examination HUD and Telemetry Control:} A Next.js 15 examination interface incorporating reload session recovery, KaTeX notation rendering, an embedded scientific calculator, standardized UTC-to-local time conversion, 500\,ms debounced autosave, and a refactored 12\,s heartbeat loop eliminating a React hook dependency amplification storm.
+    \item \textbf{Hybrid Concurrency Control and State-Machine Proctoring:} Per-submission locking, monotonic OCC autosaving, atomic SQL Compare-And-Swap (CAS) submission mutual exclusion, a 2-strike tab-switch auto-submission finite-state machine, and audited teacher-authorized controlled reattempts.
+    \item \textbf{Rigorous Empirical Verification:} End-to-end verification combining 141 automated backend tests, Chromium DOM visibility and reattempt E2E checks, progressive horizontal scaling benchmarks ($N=10$ to $N=200$), adversarial 4-way concurrency race injections, $O(1)$ SQL query profiling, thread-pool AI saturation measurements, and live WebSocket latency tests.
+\end{itemize}
+
+\section{Literature Review and Comparative Analysis}\label{sec:lit}
+
+\subsection{Evolution of Online Assessment Systems}
+First-generation computer-based testing (CBT) systems operated primarily over local area networks (LANs) inside supervised university computer laboratories. Although LAN deployments ensured controlled hardware execution, they lacked geographic flexibility and elastic capacity. Second-generation LMS platforms (such as Moodle and Blackboard) enabled remote browser access via monolithic server-rendered architectures, but introduced database connection contention and rigid form lifecycles under synchronized examination spikes. Modern third-generation assessment systems, including Quix, adopt decoupled API-first topologies combining asynchronous ASGI backends, reactive client state stores, and schema-versioned relational databases.
+
+\subsection{Retrieval-Augmented Generation in Educational Authoring}
+While foundation LLMs exhibit strong fluency in drafting educational items, ungrounded generation frequently produces out-of-syllabus questions or fabricated factual premises. Retrieval-Augmented Generation (RAG), formalized by Lewis et al.~\cite{lewis2020rag}, mitigates hallucination by conditioning generation on dense passages retrieved from an indexed institutional corpus. In Quix, educators upload syllabi, lecture notes, slides, spreadsheets, and reference PDFs into a tenant-scoped Knowledge Base; semantic chunk retrieval anchors generated Multiple-Choice Questions (MCQs) and subjective rubrics directly to approved course materials inside the Paper Studio.
+
+\subsection{Online Proctoring Paradigms}
+Browser-based proctoring approaches typically fall into three categories:
+\begin{enumerate}
+    \item \emph{Automated Browser Telemetry:} Capturing tab-switching, focus blur, copy-paste attempts, and visibility transitions using standard W3C browser events~\cite{quixdocs2026}.
+    \item \emph{Live Human Proctoring:} Providing educators with real-time presence, progress, and violation telemetry streams to support timely invigilation decisions.
+    \item \emph{Biometric and Media Streaming:} Continuous webcam and audio capture, which imposes high uplink bandwidth demands, student privacy concerns, and false-positive alerts in low-connectivity environments.
+\end{enumerate}
+Quix adopts a balanced, low-bandwidth architecture that pairs deterministic automated browser telemetry and server-enforced auto-submission with real-time WebSocket teacher dashboards, preserving reliability on modest student connections.
+
+\subsection{Comparative Feature Matrix}
+Table~\ref{tab:comparison} contrasts Quix against generic web form builders and conventional LMS quiz modules across architectural, pedagogical, and verification dimensions.
+
+\begin{table}[htbp]
+\caption{Comparative Analysis of Assessment Platforms}\label{tab:comparison}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}lYYY@{}}
+\toprule
+Feature Dimension & Generic Form Builders & Traditional LMS & Quix Platform \\
+\midrule
+Multi-Tenant Workspaces & None & Limited (course-level) & Native Institutions \& Workspaces \\
+AI/RAG Authoring & None & Third-party plugins & Built-in KB + RAG + Paper Studio \\
+Tab-Switch Auto-Submit & None & External lockdown browser & Native CAS state-machine lock \\
+Controlled Reattempts & Manual form reset & Basic attempt counters & Audited teacher-authorized workflow \\
+Mathematical Notation & Plain text / images & Plugin-dependent & Native KaTeX \texttt{MathText} + Calculator \\
+Concurrency Verification & Not exposed & Varies by host & 141 pytest specs + 200-user load suite \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{System Architecture and Technology Stack}\label{sec:arch}
+
+\subsection{High-Level Decoupled Architecture}
+Quix is engineered as a decoupled client-server SaaS system separating the presentation tier (Next.js App Router) from the application compute tier (FastAPI/Uvicorn ASGI) and relational persistence tier (PostgreSQL/SQLite WAL managed via SQLAlchemy 2.0 and Alembic), as illustrated in Fig.~\ref{fig:architecture}. Decoupling allows static/SSR frontend assets and stateless REST/WebSocket workers to be configured and scaled independently.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_architecture.pdf}
+\caption{Decoupled multi-tenant Quix system architecture illustrating presentation components, modular FastAPI API routers, AI/RAG and eligibility services, and schema-constrained relational persistence.}\label{fig:architecture}
+\end{figure}
+
+\subsection{Backend Technology Stack}
+The server application under \texttt{backend/} follows a strict separation-of-concerns hierarchy~\cite{quixdocs2026,fastapi2026}:
+\begin{itemize}
+    \item \textbf{Application Entrypoint (\texttt{app/main.py}):} Registers CORS origins, correlation ID middleware, lifespan Alembic migrations, and domain routers on FastAPI/Uvicorn ASGI~\cite{fastapi2026}.
+    \item \textbf{Configuration and Engine (\texttt{app/config.py}, \texttt{app/database.py}):} Enforces PostgreSQL (\texttt{psycopg}/\texttt{psycopg2}) in production with configurable pool parameters (\texttt{pool\_size=10}, \texttt{max\_overflow=20}) while supporting SQLite Write-Ahead Logging (\texttt{PRAGMA journal\_mode=WAL})~\cite{sqlitewal2026} for isolated local development and deterministic testing.
+    \item \textbf{API Routers (\texttt{app/api/}):} Modular route handlers spanning \texttt{auth.py}, \texttt{exams.py}, \texttt{attempts.py}, \texttt{kb.py}, \texttt{reports.py}, \texttt{students.py}, \texttt{student\_directories.py}, \texttt{academic.py}, \texttt{assessment\_groups.py}, \texttt{institutions.py}, \texttt{notifications.py}, and \texttt{workspaces.py}.
+    \item \textbf{Service and Utility Layers:} Encapsulated business services (\texttt{ai\_service.py}, \texttt{rag\_service.py}, \texttt{eligibility\_service.py}, \texttt{storage\_service.py}, \texttt{email\_service.py}, \texttt{notification\_service.py}, \texttt{workspace\_service.py}) and cross-cutting utilities (\texttt{security.py}, \texttt{rate\_limiter.py}, \texttt{tabular\_parser.py}, \texttt{timezone.py}).
+\end{itemize}
+
+\subsection{Frontend Technology Stack and Deployment Topology}
+The client under \texttt{frontend/} is built on Next.js 15 App Router with React 19, TypeScript, and Tailwind CSS~\cite{nextjsdocs2026}. Global authentication and live exam state reside in Zustand stores (\texttt{authStore.ts}, \texttt{examStore.ts}) alongside React Query (\texttt{queryClient.ts}). Specialized components include \texttt{MathText.tsx} (KaTeX formula rendering), \texttt{ExamCalculator.tsx}, and non-blocking notifications (\texttt{Toast.tsx}). Production PaaS manifests are provided in \texttt{render.yaml}, \texttt{Procfile}, and \texttt{RENDER\_DEPLOYMENT.md}, supporting HTTPS Resend email delivery when outbound SMTP ports are restricted~\cite{quixdocs2026}.
+
+\section{Database Design and Schema Evolution}\label{sec:db}
+
+\subsection{Relational Modeling and Integrity Constraints}
+Domain entities under \texttt{backend/app/models/} model four cohesive areas:
+\begin{enumerate}
+    \item \emph{Tenancy and Identity:} \texttt{institution.py}, \texttt{workspace.py}, \texttt{user.py}, and \texttt{candidate.py}.
+    \item \emph{Academic Organization:} \texttt{academic.py}, \texttt{student\_directory.py}, and \texttt{assessment\_group.py}.
+    \item \emph{Assessment Core:} \texttt{exam.py}, \texttt{question.py}, and \texttt{document.py}.
+    \item \emph{Audit and Telemetry:} \texttt{ProctoringLog}, \texttt{AuditLog}, and \texttt{notification.py}.
+\end{enumerate}
+
+To defend against race conditions at the storage layer regardless of application worker count, critical invariants are enforced directly via relational unique constraints:
+\begin{itemize}
+    \item \texttt{uq\_exam\_credential\_candidate}: ensures at most one credential row per $(\texttt{exam\_id}, \texttt{candidate\_id})$.
+    \item \texttt{uq\_submission\_candidate\_attempt}: prevents duplicate \texttt{ExamSubmission} records for the same $(\texttt{exam\_id}, \texttt{candidate\_id}, \texttt{attempt\_number})$.
+    \item \texttt{uq\_proctor\_log\_sub\_client\_event}: deduplicates retried client violation events cleanly.
+\end{itemize}
+
+\subsection{Disciplined Schema Evolution via Alembic}
+All schema extensions are tracked as reversible migrations under \texttt{backend/alembic/versions/}~\cite{alembicdocs2026}, summarized in Table~\ref{tab:migrations}.
+
+\begin{table}[htbp]
+\caption{Alembic Database Migration History in Quix}\label{tab:migrations}
+\begin{tabularx}{\textwidth}{@{}llY@{}}
+\toprule
+Revision ID & Migration Name & Architectural Purpose \\
+\midrule
+\texttt{585de10d3e0e} & Initial schema and SaaS features & Establishes multi-tenant users, workspaces, exams, and directories. \\
+\texttt{602a8b9c1d2e} & Candidate identity and presence & Tracks candidate identity metadata and live session presence columns. \\
+\texttt{713b9c0d2e3f} & Production blocker remediation & Adds concurrency constraints, save versioning, and submission locks. \\
+\texttt{824c0d1e3f4a} & Tab-switch proctoring columns & Persists strike counters, violation timestamps, and auto-submit reasons. \\
+\texttt{935d1e2f4a5b} & Reattempt and submission columns & Enables controlled reattempt tracking, attempt parentage, and counted-result flags. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Backend Engineering and RAG Pipeline}\label{sec:backend}
+
+\subsection{Modular Router Responsibilities}
+API endpoints are partitioned by bounded domain context to isolate read-heavy reporting from write-intensive exam execution paths, as detailed in Table~\ref{tab:routers}.
+
+\begin{table}[htbp]
+\caption{Core Backend API Router Modules and Hardened Capabilities}\label{tab:routers}
+\begin{tabularx}{\textwidth}{@{}llY@{}}
+\toprule
+Router Module & Domain & Core Responsibilities \\
+\midrule
+\texttt{auth.py} & Authentication & Lowercase email/name login, JWT issuance, hardened Google OAuth guardrails, password reset. \\
+\texttt{exams.py} & Exam Lifecycle & KB-scoped generation, candidate snapshotting, publishing, cloning, $O(1)$ live monitor with timeout grading. \\
+\texttt{attempts.py} & Exam Execution & Lock-guarded start/save-progress/violations, CAS submission, subjective grading, WebSocket relay. \\
+\texttt{kb.py} & Knowledge Base & Teacher-authorized document upload, chunk retrieval, soft-delete-safe question bank CRUD. \\
+\texttt{reports.py} & Analytics & Class analytics, counted-result leaderboard, CSV export, HTML/PDF report cards. \\
+\texttt{student\_directories.py} & Cohort Rosters & Bulk CSV/XLSX import via \texttt{tabular\_parser.py}, eligibility mapping, verification links. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Thread-Safe Knowledge Base and RAG Authoring Pipeline}
+Educators ingest institutional files across PDF, DOCX, PPTX, XLSX/XLSM, CSV/TSV, TXT/MD, and image formats. \texttt{storage\_service.py} validates extensions against content magic bytes before storing artifacts. Subsequently, \texttt{rag\_service.py} extracts text chunks and persists local vector index files (\texttt{.npy}/\texttt{.json}); during our audit, vector index updates (\texttt{\_save\_vectors}, \texttt{add\_document\_to\_index}, and \texttt{remove\_document\_from\_index}) were hardened with a process-level \texttt{threading.Lock()} and atomic \texttt{os.replace} swaps to prevent partial writes during concurrent uploads. When authoring tests, \texttt{ai\_service.py} formats retrieved passages into structured Gemini prompts enforcing JSON output (\texttt{response\_mime\_type="application/json"}), applies \texttt{\_clean\_json\_str} extraction before parsing, and supports \texttt{fast\_fail} fallbacks to prevent prolonged blocking when quotas fail.
+
+\subsection{O(1) Teacher Live Monitoring and Timezone Standardization}
+Earlier profiling reported in \texttt{production\_readiness\_100\_students.md} exposed a severe $N+1$ query pattern in the teacher live-monitor handler, issuing $1 + 1 + 1 + 1 + 2N = 204$ SQL queries per poll at $N=100$ candidates. By replacing per-candidate lazy lookups with batched eager loading in \texttt{get\_exam\_live\_monitor} (\texttt{exams.py}), query volume drops to a constant $k = 7$ SQL queries independent of cohort size ($O(1)$ query scaling), while excluding in-flight \texttt{"submitting"} submissions from timeout auto-sweeps and routing timed-out candidates cleanly through \texttt{process\_exam\_submission} for grading. All schedule windows and deadlines are evaluated in UTC in \texttt{timezone.py} and formatted client-side via \texttt{dateUtils.ts}.
+
+\section{Frontend Architecture and Exam HUD}\label{sec:frontend}
+
+\subsection{Role-Based Dashboards and Paper Studio}
+The frontend under \texttt{frontend/app/} segregates teacher and candidate portals under \texttt{/dashboard/}. Teachers manage directories (\texttt{StudentDirectoryManager.tsx}), Knowledge Base corpora (\texttt{KnowledgeBaseManager.tsx}), question authoring (\texttt{PaperStudioModal.tsx}), live proctoring (\texttt{LiveProctoringModal.tsx}), and gradebook exports (\texttt{GradebookAnalytics.tsx}). Direct browser downloads and teacher/student WebSocket URLs pass authenticated query tokens (\texttt{?token=...}) to aligned \texttt{/api/v1/} routes, resolving earlier 404 mismatches (e.g., \texttt{/pdf/question-paper}) and unauthenticated link failures.
+
+\subsection{Resilient Examination HUD and Telemetry Storm Remediation}
+The live assessment interface (\texttt{app/exam/[exam\_code]/page.tsx}) integrates a pre-exam rules gate (\texttt{instructions/page.tsx}), countdown HUD (\texttt{ExamHeaderHUD.tsx}), question navigation matrix (\texttt{QuestionPalette.tsx}), KaTeX notation (\texttt{MathText.tsx}), and an inline \texttt{ExamCalculator.tsx}.
+
+Our code audit uncovered a critical client-side feedback loop in the exam portal: \texttt{sendHeartbeat} declared \texttt{examStore.timeRemainingSeconds} and \texttt{examStore.sessionToken} inside a React \texttt{useCallback} dependency array. Because the countdown timer mutates \texttt{timeRemainingSeconds} every second, the callback identity recreated every 1,000\,ms, re-triggering \texttt{useEffect} intervals and turning the designed 12-second heartbeat into a \textbf{1-second HTTP and listener-registration storm} (a 12$\times$ load amplification). Refactoring \texttt{sendHeartbeat} to read transient state directly via \texttt{useExamStore.getState()} stabilized the 12-second interval. Simultaneously, we added page-reload session recovery in \texttt{initExamPortal()} for both active and completed states, added 500\,ms debounced autosaves tagged with \texttt{\_client\_timestamp}, and ensured non-empty final answer payloads on submit.
+
+\section{Live Proctoring, Security, and Concurrency Control}\label{sec:proctoring}
+
+\subsection{Deterministic Proctoring and CAS Auto-Submission FSM}
+To eliminate race conditions across simultaneous autosaves, proctoring strikes, deadline sweeps, and double submissions, Quix enforces the formal finite-state machine shown in Fig.~\ref{fig:proctoring_fsm}. Client visibility listeners increment a persistent database violation counter $V_c$ synchronized under per-submission locks (\texttt{violation\_\{sub.id\}}). Letting $T_{\max}$ denote the configured tab-switch strike threshold ($T_{\max}=2$ in default assessments) and $t_{\text{end}}$ the server UTC deadline, the attempt state $S$ transitions deterministically according to:
+\begin{equation}\label{eq:proctor_fsm}
+S =
+\begin{cases}
+\texttt{IN\_PROGRESS}, & \text{if } V_c < T_{\max} \text{ and } t < t_{\text{end}} \text{ and manual submit not acquired}, \\
+\texttt{SUBMITTED}, & \text{if manual CAS lock succeeds with } t < t_{\text{end}}, \\
+\texttt{AUTO\_SUBMITTED}, & \text{if } V_c \geq T_{\max} \text{ or } t \geq t_{\text{end}}.
+\end{cases}
+\end{equation}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_proctoring_fsm.pdf}
+\caption{Proctoring, atomic CAS submission/auto-submission, and audited teacher-authorized controlled reattempt state machine ($V_c$: recorded strikes, $T_{\max}$: threshold).}\label{fig:proctoring_fsm}
+\end{figure}
+
+\subsection{Concurrency Guards and Security Hardening Summary}
+Table~\ref{tab:repairs} catalogs the key security and concurrency defects identified and repaired during our codebase audit.
+
+\begin{table}[htbp]
+\caption{Audit Findings and Remediations Across Security and Concurrency Paths}\label{tab:repairs}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}lYY@{}}
+\toprule
+Subsystem & Discovered Vulnerability / Race & Verified Remediation \\
+\midrule
+Violation API & \texttt{POST /\{submission\_id\}/violation} allowed unauthenticated IDOR auto-submits. & Enforces \texttt{resolve\_exam\_token} + \texttt{get\_submission\_by\_token}; returns HTTP 403 on mismatch. \\
+Autosave OCC & Concurrent \texttt{/save-progress} calls read stale ORM snapshots and lost sibling answers. & Serialized under \texttt{save\_\{sub.id\}} lock with \texttt{db.expire\_all()} and monotonic version check. \\
+Submit CAS & Empty \texttt{\{"answers": \{\}\}} submit wiped autosaved state; dual submits risked races. & Atomic SQL CAS update (\texttt{status="submitting"}), post-lock \texttt{db.refresh}, non-empty answer merge. \\
+2-Strike Lock & Dual tab-switch strikes or WS events raced grading; \texttt{not\_started} bypassed CAS. & Synchronized under \texttt{violation\_\{sub.id\}} lock; CAS includes \texttt{not\_started}; WS routed via handler. \\
+OAuth \& KB Auth & Unverified Google tokens accepted; role overwrite allowed; KB bank missed teacher auth. & Blocks unverified OAuth in production (401); preserves roles; enforces \texttt{teacher\_required}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Results and Verification}\label{sec:results}
+
+\subsection{Automated Test Suite and Browser Verification Coverage}
+All 141 automated backend specifications across 17 \texttt{pytest} modules passed in deterministic offline mode (\texttt{GEMINI\_API\_KEY=""}, 103.34\,s, 0 failures), and all 12 Next.js 15 frontend routes compiled cleanly (\texttt{npx tsc --noEmit \&\& npm run build}, exit 0). Table~\ref{tab:verification} summarizes coverage across the core functional, Chromium proctoring, security, adversarial, and scalability suites (explicitly verifying all 58 tests in the highlighted core suites in a targeted 47.19\,s pass as well as all 141 repository specs).
+
+\begin{table}[htbp]
+\caption{Summary of Quix Automated Verification Coverage}\label{tab:verification}
+\begin{tabularx}{\textwidth}{@{}llY@{}}
+\toprule
+Test Category & Representative Scripts (Test Count) & Verification Scope \& Observed Outcome \\
+\midrule
+End-to-End \& SaaS & \texttt{test\_full\_system\_e2e.py} (5), \texttt{test\_saas\_features.py} (5) & Multi-tenant workspaces, Excel/CSV rosters, KB upload, grading lifecycle (10/10 passed). \\
+Real-Browser Proctoring & \texttt{verify\_real\_chromium\_tab\_switch.py}, \texttt{verify\_real\_chromium\_reattempt\_e2e.py} & Standalone Playwright Chromium automation validating DOM \texttt{visibilitychange} strikes, UI lock, and Attempt \#2 reattempt flow against live servers. \\
+Adversarial \& Security & \texttt{test\_security\_audit.py} (11), \texttt{test\_adversarial\_break\_suite.py} (10), \texttt{test\_audit\_repairs.py} (7) & Privilege escalation, magic-byte spoofing, IDOR prevention, crash recovery, concurrent races (28/28 passed). \\
+Proctoring State Machine & \texttt{test\_tab\_switch\_auto\_submit.py} (13), \texttt{test\_controlled\_reattempt.py} (4) & 2-strike CAS transition, network reconciliation, Attempt \#1 immutability, result selection (17/17 passed). \\
+Load \& Scalability & \texttt{load\_test\_100\_students.py}, \texttt{load\_test\_research\_suite.py}, \texttt{test\_scalability\_simulation.py} (3) & 50/100/250 in-process simulations (3/3 passed) plus live Uvicorn $N=10..200$ benchmarks and 4-way race stress suite. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{100-Student Concurrent Load Benchmark}
+We executed \texttt{load\_test\_100\_students.py} against a live single-worker Uvicorn ASGI process (\texttt{127.0.0.1:8765}) backed by an isolated SQLite WAL database (\texttt{/tmp/loadtest\_quiz.db}, \texttt{GEMINI\_API\_KEY=""}). The harness provisioned 100 cohort candidates (plus 1 pre-seeded smoke-test candidate, $N=101$ total submissions) answering 32 questions each across heterogeneous pacing profiles, proctoring violation injections, and failure-injection probes.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_load_latency.pdf}
+\caption{Endpoint latency distributions under 100-student concurrent load: (a) realistic heterogeneous cohort run (\texttt{load\_test\_results.json}) reporting p50, p95, and p99 latencies; (b) isolated $N=100$ synchronized barrier burst (\texttt{research\_load\_test\_results.json}) reporting mean, p95, and p99 latencies.}\label{fig:load_latency}
+\end{figure}
+
+Figure~\ref{fig:load_latency} and Table~\ref{tab:load100} detail endpoint latencies and throughput. Every phase recorded \textbf{0 HTTP 5xx errors}, \textbf{0 timeouts}, and \textbf{0 connection errors}. Out of 515 autosave calls, 514 succeeded (99.81\%) while the single HTTP 400 was an expected rejection of a post-submission stale save injected into a tab-switch auto-submitted candidate. Post-test database auditing verified exact row counts: 101 candidates, 101 credentials, 101 submissions (99 normal \texttt{submitted}, 2 \texttt{auto\_submitted} via \texttt{TAB\_SWITCH}), \textbf{0 lost answers}, \textbf{0 cross-student contaminations}, and passing checks for duplicate submission idempotency, concurrent submit race protection, and stale autosave rejection.
+
+\begin{table}[htbp]
+\caption{Endpoint-Level 100-Student Realistic Cohort Benchmark (\texttt{load\_test\_results.json})}\label{tab:load100}
+{\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}Yrrrrrrr@{}}
+\toprule
+Endpoint / Phase & Reqs & 2xx (\%) & p50 (ms) & p95 (ms) & p99 (ms) & Max (ms) & RPS \\
+\midrule
+Auth Login (\texttt{/login}) & 100 & 100.0 & 358.85 & 500.23 & 509.14 & 512.10 & 187.64 \\
+Exam Load (\texttt{/exam-info}) & 100 & 100.0 & 1945.96 & 2834.33 & 2904.05 & 2949.79 & 32.85 \\
+Autosave (\texttt{/save-progress}) & 515 & 99.81\footnotemark[1] & 139.19 & 1684.52 & 2002.92 & 2343.55 & 103.26 \\
+Heartbeat (\texttt{/heartbeat}) & 100 & 100.0 & 1778.08 & 2284.24 & 2515.15 & 2767.92 & 20.05 \\
+Live Monitor (\texttt{/live-monitor}) & 2 & 100.0 & 15.30 & 310.07 & 310.07 & 310.07 & 0.40 \\
+Proctor Violations & 9 & 100.0 & 32.52 & 832.26 & 832.26 & 832.26 & 1.80 \\
+Simultaneous Submit (\texttt{/submit}) & 98 & 100.0 & 244.25 & 451.41 & 531.28 & 531.28 & 176.99 \\
+\bottomrule
+\end{tabularx}}
+\footnotetext[1]{The single HTTP 400 response among 515 requests reflects the enforced guard rejecting an autosave sent after \texttt{TAB\_SWITCH} auto-submission.}
+\end{table}
+
+\subsection{Progressive Cohort Scaling ($N=10$ to $200$) and Concurrency Stress Matrix}
+To evaluate scalability limits and quantify SQLite WAL write serialization, \texttt{load\_test\_research\_suite.py} executed synchronized \texttt{asyncio.Barrier} bursts from $N=10$ up to $N=200$ users, summarized visually in Fig.~\ref{fig:throughput_errors} and numerically in Table~\ref{tab:scaling}. All six tiers achieved 0\% 4xx/5xx error rates and 100\% submission integrity. Under isolated single-writer SQLite WAL, \texttt{/start-exam} and \texttt{/save-progress} p95 latencies remain sub-500\,ms up to $N=100$ (492.03\,ms and 490.03\,ms) before increasing superlinearly at $N=200$ (2903.11\,ms and 1681.16\,ms) as concurrent write transactions serialize on the SQLite write lock.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_throughput_errors.pdf}
+\caption{Throughput and error analysis: (a) dual-axis throughput (req/s) versus HTTP 2xx success and 5xx error rates across the 100-student cohort run; (b) progressive cohort scaling from $N=10$ to $N=200$ concurrent users showing zero errors and 100\% integrity.}\label{fig:throughput_errors}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{Progressive Synchronized Cohort Scaling ($N=10$ to $200$, \texttt{research\_load\_test\_results.json}; latencies in ms)}\label{tab:scaling}
+{\small\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rccccccccc@{}}
+\toprule
+$N$ & Login & Login & Start & Info & Save & Save & Mon. & Submit & Submit \\
+Users & RPS & p95 & p95 & p95 & RPS & p95 & Mean & RPS & p95 \\
+\midrule
+10 & 204.57 & 40.13 & 20.74 & 25.93 & 376.55 & 25.31 & 4.31 & 192.15 & 49.60 \\
+25 & 221.09 & 109.42 & 78.17 & 85.72 & 277.60 & 78.63 & 6.51 & 131.94 & 137.15 \\
+50 & 231.69 & 195.28 & 170.30 & 155.12 & 265.79 & 165.00 & 8.27 & 146.88 & 275.04 \\
+100 & 184.62 & 477.65 & 492.03 & 451.81 & 183.30 & 490.03 & 12.98 & 168.35 & 523.28 \\
+150 & 164.84 & 804.41 & 550.21 & 864.52 & 151.87 & 870.64 & 18.49 & 132.30 & 1030.03 \\
+200 & 168.85 & 1059.50 & 2903.11 & 1758.06 & 105.73 & 1681.16 & 22.01 & 119.82 & 1467.75 \\
+\bottomrule
+\end{tabular*}}
+\end{table}
+
+Table~\ref{tab:microbench} reports targeted adversarial race, SQL query scaling, thread-pool AI saturation, WebSocket relay, and heartbeat-storm experiments extracted from \texttt{research\_load\_test\_results.json} and \texttt{research\_extra\_metrics.json}. Notably, batched eager loading maintains strictly \textbf{7 SQL queries} on \texttt{/live-monitor} across all cohort sizes ($3.48\text{ ms}$ at $N=10$ to $10.46\text{ ms}$ at $N=200$, payload $8{,}176$ to $151{,}291$ bytes), eliminating the pre-repair 204-query $N+1$ storm noted in \texttt{production\_readiness\_100\_students.md}. Similarly, simulating a 1-second React dependency heartbeat storm generated 300 requests in $3.003\text{ s}$ across 100 students ($12\times$ excess traffic over a 12-second cycle compared to the repaired 100-request single cycle in $0.923\text{ s}$).
+
+\begin{table}[htbp]
+\caption{Concurrency Race Matrix and Microbenchmark Telemetry}\label{tab:microbench}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}lYY@{}}
+\toprule
+Experiment / Stress Probe & Workload Configuration & Empirical Result \\
+\midrule
+Dual Start Race & 50 concurrent \texttt{/start-exam} bursts across shared candidates & 50/50 HTTP 200; \texttt{timestamps\_identical = true} \\
+Concurrent Autosave OCC & 100 simultaneous disjoint-question writes on shared submissions & 100/100 HTTP 200; \texttt{lost\_writes = 0} \\
+Tab-Switch Auto-Submit Race & Concurrent strike bursts across 5 active candidates & 5/5 accurately \texttt{auto\_submitted} at strike threshold 2 \\
+Dual Submit CAS Race & 40 simultaneous \texttt{/submit} requests across 25 submissions & 40/40 HTTP 200; \texttt{scores\_identical = true}; exactly 25 DB rows \\
+Live Monitor $O(1)$ SQL Scaling & Instrumented SQLAlchemy count at $N \in \{10, 25, 50, 100, 200\}$ & Strictly \textbf{7 SQL queries} at every tier ($3.48\text{ ms} \to 10.46\text{ ms}$) \\
+AI Thread-Pool Saturation & 50 simultaneous submits with 250\,ms simulated Gemini latency & 50/50 HTTP 200 in $1{,}182.38\text{ ms}$ ($42.29\text{ req/s}$ throughput) \\
+WebSocket Proctor Relay & Live authenticated teacher + student WS (\texttt{127.0.0.1:8765}) & Handshake + \texttt{copy\_paste} alert round-trip: \textbf{2.65\,ms} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Discussion}\label{sec:discussion}
+
+The empirical results confirm that pairing lightweight relational unique constraints with per-submission synchronization and atomic SQL CAS transitions prevents silent answer loss, double grading, and duplicate attempt records under burst concurrency up to $N=200$ simultaneous candidates. Furthermore, our $O(1)$ live-monitor profiling resolves the 204-query $N+1$ storm flagged in the pre-audit readiness report (\texttt{production\_readiness\_100\_students.md}), reducing database round-trips by $96.6\%$ at $N=100$ (from 204 queries to 7 queries).
+
+Nevertheless, three architectural constraints identified in our measurements govern large-scale production deployment:
+\begin{enumerate}
+    \item \textbf{Single-Writer SQLite vs.\ Production PostgreSQL:} While SQLite WAL verified logic up to $N=200$, write-lock queueing elevated \texttt{/start-exam} p95 latency to 2.90\,s. Production deployments should use PostgreSQL (already enforced by \texttt{database.py} when \texttt{ENVIRONMENT=production}) with multi-worker Gunicorn/Uvicorn processes.
+    \item \textbf{Synchronous Subjective AI Evaluation:} As demonstrated in our 50-submission saturation test ($1{,}182.38\text{ ms}$ under 250\,ms mocked AI calls), synchronous Gemini calls inside FastAPI's 40-thread AnyIO pool can exhaust worker threads under real 1.5--3.5\,s external LLM latencies at $N \geq 100$. Offloading subjective evaluation to asynchronous background task queues (e.g., Celery or ARQ) returning \texttt{PENDING\_MANUAL\_REVIEW} / \texttt{PENDING\_AI\_EVALUATION} decouples HTTP submission latency from external LLM API responsiveness.
+    \item \textbf{Process-Local Locks and Rate Limiting:} Currently, \texttt{InMemoryRateLimiter} and per-submission Python locks operate per OS process, and \texttt{rag\_service.py} stores vector numpy arrays on local disk. Scaling horizontally across multiple Gunicorn workers without sticky sessions requires migrating rate limits, distributed locks, and WebSocket pub/sub channels to Redis and vector storage to shared object/database storage.
+\end{enumerate}
+
+\section{Conclusion}\label{sec:conclusion}
+
+Quix integrates multi-tenant institutional organization, syllabus-grounded RAG authoring, an accessible KaTeX-enabled candidate HUD, and concurrency-safe automated proctoring inside a modular FastAPI and Next.js 15 architecture. Through systematic auditing, lock/CAS state-machine hardening, and client-side heartbeat/autosave stabilization, the platform passes 141 automated backend specifications and sustains 100\% data integrity across $N=10$ to $N=200$ concurrent examination users with constant 7-query live monitoring and sub-3\,ms WebSocket proctoring relay. Future engineering will focus on asynchronous worker queues for rubric-guided subjective AI grading, Redis-backed distributed locking and rate limiting for shared institutional NATs, migration from the deprecated \texttt{google.generativeai} SDK to \texttt{google.genai}, and offline-resilient client answer caching.
+
+\bmhead{Supplementary Information}
+The complete FastAPI backend, Next.js 15 frontend, Alembic migrations, verification test suites (\texttt{backend/tests/}), figure generation pipeline (\texttt{scripts/generate\_paper\_figures.py}), and empirical JSON benchmarks (\texttt{load\_test\_results.json}, \texttt{research\_load\_test\_results.json}, \texttt{research\_extra\_metrics.json}) are maintained in the repository.
+
+\bmhead{Acknowledgements}
+The author thanks the Department of Computer Engineering, Savitribai Phule Pune University (SPPU), Pune, Maharashtra, India, for academic guidance and institutional support.
+
+\section*{Declarations}
+\begin{itemize}
+\item \textbf{Funding:} Not applicable.
+\item \textbf{Conflict of interest/Competing interests:} The author declares no competing interests.
+\item \textbf{Ethics approval and consent to participate:} Not applicable.
+\item \textbf{Consent for publication:} The author consents to the publication of this manuscript.
+\item \textbf{Data availability:} Synthetic benchmark outputs and load-test datasets generated during this study are included in the repository under \texttt{backend/tests/*.json}.
+\item \textbf{Materials availability:} Not applicable.
+\item \textbf{Code availability:} Complete source code and figure-generation scripts are maintained in the Quix project repository.
+\item \textbf{Author contribution:} M.D.\ conceived the system architecture, implemented and audited the backend and frontend modules, executed the verification and concurrent load benchmarks, generated the figures, and wrote the manuscript.
+\end{itemize}
+
+\begin{thebibliography}{9}
+
+\bibitem{quixdocs2026}
+Dutta, M.: Quix Platform Source Code, Architectural Specifications, and Production Readiness Audit (\texttt{Architecture.md}, \texttt{PRD.md}, \texttt{production\_readiness\_100\_students.md}). Savitribai Phule Pune University (2026)
+
+\bibitem{lewis2020rag}
+Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., K\"uttler, H., Lewis, M., Yih, W.-t., Rockt\"aschel, T., Riedel, S., Kiela, D.: Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. In: Advances in Neural Information Processing Systems (NeurIPS), vol.~33, pp.~9459--9474 (2020)
+
+\bibitem{nextjsdocs2026}
+Vercel: Next.js App Router Documentation: Server and Client Components. \url{https://nextjs.org/docs} (2026)
+
+\bibitem{alembicdocs2026}
+Bayer, M.: Alembic: Database Migrations for SQLAlchemy. \url{https://alembic.sqlalchemy.org/} (2026)
+
+\bibitem{fastapi2026}
+Ram\'irez, S.: FastAPI Framework Documentation: Concurrency, Dependencies, and WebSockets. \url{https://fastapi.tiangolo.com/} (2026)
+
+\bibitem{sqlitewal2026}
+Hipp, D.R.: Write-Ahead Logging in SQLite. \url{https://www.sqlite.org/wal.html} (2026)
+
+\end{thebibliography}
+
+\end{document}

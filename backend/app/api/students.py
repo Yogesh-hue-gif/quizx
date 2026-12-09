@@ -3,7 +3,7 @@ import json
 import io
 import csv
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Response, BackgroundTasks, Query
 from fastapi.responses import StreamingResponse
@@ -445,8 +445,9 @@ def get_student_assigned_exams(
     
     results = []
     for exam in exams:
-        # Check selective directory targeting: if exam is restricted to a student directory
-        if not is_teacher and exam.student_directory_id:
+        access_mode = getattr(exam, "access_mode", "ENROLLED_ONLY") or "ENROLLED_ONLY"
+        # Check selective directory / enrollment targeting for students
+        if not is_teacher and (exam.student_directory_id or access_mode != "OPEN_REGISTRATION"):
             from app.models.candidate import ExamCandidate
             is_cand = db.query(ExamCandidate).filter(
                 ExamCandidate.exam_id == exam.id,
@@ -458,7 +459,14 @@ def get_student_assigned_exams(
                 ExamCredential.student_id == getattr(student, "id", None)
             ).first()
             if not is_cand and not has_existing_cred:
-                continue
+                # Also check ExamEligibilityService (cohorts/custom groups/overrides) if student exists
+                eligible = False
+                if student:
+                    from app.services.eligibility_service import ExamEligibilityService
+                    eligible_students = ExamEligibilityService.resolve_students(db, exam.id)
+                    eligible = any(s.id == student.id for s in eligible_students)
+                if not eligible:
+                    continue
 
         # Check selective targeting
         if student and exam.settings_json:
@@ -508,12 +516,12 @@ def get_student_assigned_exams(
             submission = db.query(ExamSubmission).filter(
                 ExamSubmission.exam_id == exam.id,
                 ExamSubmission.credential_id == cred.id
-            ).first()
+            ).order_by(ExamSubmission.attempt_number.desc()).first()
         elif student:
             submission = db.query(ExamSubmission).join(ExamCredential).filter(
                 ExamSubmission.exam_id == exam.id,
                 ExamCredential.student_id == student.id
-            ).first()
+            ).order_by(ExamSubmission.attempt_number.desc()).first()
             
         exam_end = to_utc_instant(exam.end_time)
         exam_start = to_utc_instant(exam.start_time)
@@ -542,7 +550,7 @@ def get_student_assigned_exams(
             "end_time": to_iso_utc(exam.end_time),
             "status": sched_status,
             "questions_count": questions_count,
-            "has_submitted": submission is not None and submission.status in ["submitted", "auto_submitted"],
+            "has_submitted": submission is not None and submission.status in ["submitted", "auto_submitted", "graded"],
             "submission_score": submission.score if submission else None,
             "submission_percentage": submission.percentage if submission else None,
             "submission_id": submission.id if submission else None,

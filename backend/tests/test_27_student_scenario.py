@@ -129,7 +129,7 @@ async def test_27_student_full_lifecycle(client, teacher_auth, setup_test_databa
         assert summary["submitted"] == 0
         assert summary["not_started"] == 27
 
-        # 6. All 27 students log in
+        # 6. All 27 students log in and start exam
         credentials = db.query(ExamCredential).filter(ExamCredential.exam_id == exam.id).all()
         student_sessions = []
         for cred in credentials:
@@ -139,6 +139,11 @@ async def test_27_student_full_lifecycle(client, teacher_auth, setup_test_databa
             )
             assert login_resp.status_code == 200, f"Login failed for {cred.username}: {login_resp.text}"
             token = login_resp.json()["session_token"]
+            start_resp = await client.post(
+                f"/api/v1/attempts/start-exam?token={token}",
+                json={"acknowledged": True}
+            )
+            assert start_resp.status_code == 200, f"Start failed for {cred.username}: {start_resp.text}"
             student_sessions.append((cred, token))
 
         assert len(student_sessions) == 27

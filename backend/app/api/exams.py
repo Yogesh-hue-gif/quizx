@@ -189,14 +189,16 @@ def generate_exam_from_kb(
     if req.document_id:
         target_doc = db.query(Document).filter(
             Document.id == req.document_id,
+            Document.workspace_id == current_workspace.id,
             Document.is_deleted == False
         ).first()
         if target_doc:
             subject_doc_ids = [target_doc.id]
     elif req.subject_id:
-        # Case-insensitive subject match
+        # Case-insensitive subject match scoped to workspace
         subject_docs = db.query(Document).filter(
             func.lower(Document.subject_id) == func.lower(req.subject_id.strip()),
+            Document.workspace_id == current_workspace.id,
             Document.is_deleted == False
         ).all()
         if subject_docs:
@@ -752,6 +754,14 @@ def publish_exam(
                 notification_type="exam",
                 link=f"/exam/{exam.exam_code}"
             )
+
+    return {
+        "status": "success",
+        "message": "Exam published successfully.",
+        "exam_id": exam.id,
+        "exam_code": exam.exam_code,
+        "is_published": exam.is_published
+    }
             
 class ExamUpdateRequest(BaseModel):
     name: Optional[str] = None
@@ -840,9 +850,14 @@ def generate_credentials(
     Supports candidate directory cohorts, exam candidate snapshots, and legacy enrolled students.
     Dispatches automated email notifications with test links and passcodes.
     """
-    exam = db.query(Exam).filter(Exam.id == exam_id).first()
+    exam = db.query(Exam).filter(Exam.id == exam_id, Exam.is_deleted == False).first()
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
+
+    if current_user.role != "super_admin":
+        teacher_ws_ids = [m.workspace_id for m in db.query(WorkspaceMember).filter(WorkspaceMember.user_id == current_user.id).all()]
+        if not (exam.created_by == current_user.id or (exam.workspace_id and exam.workspace_id in teacher_ws_ids)):
+            raise HTTPException(status_code=403, detail="Access denied to generate credentials for this exam")
         
     # Safe expires_at calculation (handles None end_time)
     base_expiry = to_utc_instant(exam.end_time) if exam.end_time else (now_utc() + timedelta(days=30))
@@ -1037,9 +1052,14 @@ def resend_credentials_email(
     Explicitly re-sends credentials email with passcode PIN
     to a specific student or all candidates for this exam.
     """
-    exam = db.query(Exam).filter(Exam.id == exam_id).first()
+    exam = db.query(Exam).filter(Exam.id == exam_id, Exam.is_deleted == False).first()
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
+
+    if current_user.role != "super_admin":
+        teacher_ws_ids = [m.workspace_id for m in db.query(WorkspaceMember).filter(WorkspaceMember.user_id == current_user.id).all()]
+        if not (exam.created_by == current_user.id or (exam.workspace_id and exam.workspace_id in teacher_ws_ids)):
+            raise HTTPException(status_code=403, detail="Access denied to generate credentials for this exam")
         
     query = db.query(ExamCredential).filter(ExamCredential.exam_id == exam_id)
     if student_id:
@@ -1789,18 +1809,18 @@ def get_exam_live_monitor(
                 except Exception:
                     answered_count = 0
 
-            # Auto-submit expired sessions on live sweep (only for started sessions)
-            if sub.status in ["started", "in_progress", "submitting"] and sub.started_at:
+            # Auto-submit expired sessions on live sweep (only for started sessions, never interrupt active submitting)
+            if sub.status in ["started", "in_progress"] and sub.started_at:
                 effective_deadline = to_utc_instant(sub.deadline_at) or (to_utc_instant(sub.started_at) + timedelta(minutes=exam.duration_minutes))
                 exam_end_dt = to_utc_instant(exam.end_time)
                 if exam_end_dt and exam_end_dt < effective_deadline:
                     effective_deadline = exam_end_dt
 
                 if now >= effective_deadline:
-                    sub.status = "auto_submitted"
-                    sub.auto_submit_reason = "TIME_EXPIRED"
-                    sub.submitted_at = effective_deadline
-                    db.commit()
+                    from app.api.attempts import process_exam_submission
+                    process_exam_submission(sub, db, auto_submitted=True, auto_submit_reason="TIME_EXPIRED")
+                    db.refresh(sub)
+                    score = sub.score
 
             if sub.status in ["submitted", "auto_submitted", "graded"]:
                 submission_status = "auto_submitted" if sub.status == "auto_submitted" else "submitted"
@@ -1988,14 +2008,16 @@ def clone_exam(
     if not original:
         raise HTTPException(status_code=404, detail="Exam not found")
 
-    import random
-    clean_name = "".join(c for c in original.name.lower() if c.isalnum())[:5]
-    new_code = f"ex-{clean_name}-{random.randint(1000, 9999)}"
+    new_code = generate_unique_exam_code(db, original.name or "quiz")
     now = now_utc()
 
     cloned = Exam(
         name=f"[Clone] {original.name}",
         subject_id=original.subject_id,
+        workspace_id=current_workspace.id,
+        created_by=current_user.id,
+        student_directory_id=original.student_directory_id,
+        access_mode=getattr(original, "access_mode", "ENROLLED_ONLY") or "ENROLLED_ONLY",
         duration_minutes=original.duration_minutes,
         total_marks=original.total_marks,
         negative_marking=original.negative_marking,
@@ -2011,6 +2033,9 @@ def clone_exam(
     db.add(cloned)
     db.commit()
     db.refresh(cloned)
+
+    if original.student_directory_id:
+        snapshot_candidates_for_exam(cloned, original.student_directory_id, db)
     return {
         "message": "Exam cloned successfully as a new draft.",
         "id": cloned.id,

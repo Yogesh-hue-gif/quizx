@@ -1,0 +1,53 @@
+{
+  "live_monitor_sql_scaling": [
+    {
+      "n_students": 10,
+      "status": 200,
+      "sql_queries": 7,
+      "latency_ms": 3.48,
+      "payload_bytes": 8176
+    },
+    {
+      "n_students": 25,
+      "status": 200,
+      "sql_queries": 7,
+      "latency_ms": 3.58,
+      "payload_bytes": 19411
+    },
+    {
+      "n_students": 50,
+      "status": 200,
+      "sql_queries": 7,
+      "latency_ms": 4.68,
+      "payload_bytes": 38136
+    },
+    {
+      "n_students": 100,
+      "status": 200,
+      "sql_queries": 7,
+      "latency_ms": 6.22,
+      "payload_bytes": 75991
+    },
+    {
+      "n_students": 200,
+      "status": 200,
+      "sql_queries": 7,
+      "latency_ms": 10.46,
+      "payload_bytes": 151291
+    }
+  ],
+  "ai_threadpool_saturation": {
+    "n_students": 50,
+    "simulated_ai_latency_ms": 250,
+    "total_wall_time_ms": 1182.38,
+    "success_200": 50,
+    "throughput_rps": 42.29
+  },
+  "websocket_telemetry": {
+    "teacher_auth_ws_connected": true,
+    "student_auth_ws_connected": true,
+    "initial_event_received": "STUDENT_CONNECTED",
+    "proctor_alert_relayed": "copy_paste",
+    "round_trip_ms": 2.65
+  }
+}

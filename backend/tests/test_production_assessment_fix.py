@@ -11,7 +11,7 @@ from app.models.user import User
 from tests.conftest import TestingSessionLocal
 
 @pytest.mark.anyio
-async def test_reproduction_thermo_assessment_generation_and_publishing(client, teacher_auth):
+async def test_reproduction_thermo_assessment_generation_and_publishing(client, teacher_auth, monkeypatch):
     """
     Exact Reproduction Scenario from Bug Report:
     - Assessment title: Again
@@ -26,7 +26,16 @@ async def test_reproduction_thermo_assessment_generation_and_publishing(client, 
     - Action: Generate & Publish Assessment
     - Environment: Production simulation
     """
-    settings.ENVIRONMENT = "production"
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    import app.api.exams as exams_module
+    if not exams_module.ai_service.enabled:
+        monkeypatch.setattr(
+            exams_module.ai_service,
+            "generate_questions",
+            lambda context_chunks, question_type, difficulty, count, topic=None, custom_instructions=None: exams_module.ai_service._mock_questions(
+                question_type, difficulty, count, topic, context_chunks
+            )
+        )
 
     # 1. Setup Student Directory 'CB123' with 2 candidates in teacher's workspace
     db = TestingSessionLocal()

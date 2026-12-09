@@ -3,6 +3,7 @@ import json
 import math
 import hashlib
 import logging
+import threading
 from typing import List, Dict, Any, Optional
 import pypdf
 import docx
@@ -15,6 +16,7 @@ logger = logging.getLogger(__name__)
 class RAGService:
     def __init__(self):
         self.vector_store_path = os.path.join(settings.UPLOAD_DIR, "vector_store.json")
+        self._lock = threading.Lock()
         self.vectors: List[Dict[str, Any]] = []
         self._load_vectors()
         
@@ -25,18 +27,21 @@ class RAGService:
 
     def _load_vectors(self):
         """Loads vectors from local JSON file."""
-        if os.path.exists(self.vector_store_path):
-            try:
-                with open(self.vector_store_path, "r") as f:
-                    self.vectors = json.load(f)
-            except Exception:
-                self.vectors = []
+        with self._lock:
+            if os.path.exists(self.vector_store_path):
+                try:
+                    with open(self.vector_store_path, "r") as f:
+                        self.vectors = json.load(f)
+                except Exception:
+                    self.vectors = []
 
     def _save_vectors(self):
-        """Saves vectors to local JSON file."""
+        """Atomically saves vectors to local JSON file (caller must hold self._lock or call safely)."""
         os.makedirs(os.path.dirname(self.vector_store_path), exist_ok=True)
-        with open(self.vector_store_path, "w", encoding="utf-8") as f:
+        tmp_path = f"{self.vector_store_path}.{threading.get_ident()}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(self.vectors, f, ensure_ascii=False)
+        os.replace(tmp_path, self.vector_store_path)
 
     def _sanitize_unicode(self, text: Optional[str]) -> str:
         """
@@ -308,10 +313,11 @@ class RAGService:
         Generates embeddings for chunks and appends them to local index.
         Stores subject_id and workspace_id for strict multi-tenant vector search scoping.
         """
+        new_entries = []
         for c in chunks:
             clean_content = self._sanitize_unicode(c["content"])
             vector = self.compute_embedding(clean_content)
-            self.vectors.append({
+            new_entries.append({
                 "chunk_id": f"{doc_id}_{c.get('chunk_index', 0)}",
                 "document_id": doc_id,
                 "subject_id": subject_id,
@@ -321,7 +327,9 @@ class RAGService:
                 "page_number": c.get("page_number", 1),
                 "embedding": vector
             })
-        self._save_vectors()
+        with self._lock:
+            self.vectors.extend(new_entries)
+            self._save_vectors()
 
     def index_document(
         self, 
@@ -349,8 +357,9 @@ class RAGService:
         """
         Removes all chunks of a specific document from index.
         """
-        self.vectors = [v for v in self.vectors if v["document_id"] != doc_id]
-        self._save_vectors()
+        with self._lock:
+            self.vectors = [v for v in self.vectors if v["document_id"] != doc_id]
+            self._save_vectors()
 
     def search_similarity(
         self, 

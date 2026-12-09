@@ -43,6 +43,7 @@ async def test_stale_autosave_overwriting_newer_answers(client, teacher_auth):
     start_res = await client.post(f"/api/v1/attempts/direct-start?exam_code={exam_code}", headers=stu_headers)
     session_token = start_res.json()["token"]
     session_headers = {"Authorization": f"Bearer {session_token}"}
+    await client.post("/api/v1/attempts/start-exam", headers=session_headers, json={"acknowledged": True})
 
     # Step 1: Save newer response at t=2000
     res_newer = await client.post("/api/v1/attempts/save-progress", headers=session_headers, json={
@@ -97,6 +98,7 @@ async def test_submitting_and_saving_after_deadline(client, teacher_auth):
     start_res = await client.post(f"/api/v1/attempts/direct-start?exam_code={exam_code}", headers=stu_headers)
     session_token = start_res.json()["token"]
     session_headers = {"Authorization": f"Bearer {session_token}"}
+    await client.post("/api/v1/attempts/start-exam", headers=session_headers, json={"acknowledged": True})
 
     # Save initial legitimate answer before deadline
     await client.post("/api/v1/attempts/save-progress", headers=session_headers, json={
@@ -165,6 +167,7 @@ async def test_modifying_answers_after_submission(client, teacher_auth):
     start_res = await client.post(f"/api/v1/attempts/direct-start?exam_code={exam_code}", headers=stu_headers)
     session_token = start_res.json()["token"]
     session_headers = {"Authorization": f"Bearer {session_token}"}
+    await client.post("/api/v1/attempts/start-exam", headers=session_headers, json={"acknowledged": True})
 
     # Submit exam
     sub_res = await client.post("/api/v1/attempts/submit", headers=session_headers, json={
@@ -368,6 +371,7 @@ async def test_network_loss_at_exact_deadline_auto_sweep(client, teacher_auth):
     start_res = await client.post(f"/api/v1/attempts/direct-start?exam_code={exam_code}", headers=stu_headers)
     session_token = start_res.json()["token"]
     session_headers = {"Authorization": f"Bearer {session_token}"}
+    await client.post("/api/v1/attempts/start-exam", headers=session_headers, json={"acknowledged": True})
 
     # Student answered question 0, then connection abruptly dropped
     await client.post("/api/v1/attempts/save-progress", headers=session_headers, json={
@@ -449,6 +453,7 @@ async def test_ai_failure_gemini_429_graceful_handling(client, teacher_auth):
     start_res = await client.post(f"/api/v1/attempts/direct-start?exam_code={exam_code}", headers=stu_headers)
     session_token = start_res.json()["token"]
     session_headers = {"Authorization": f"Bearer {session_token}"}
+    await client.post("/api/v1/attempts/start-exam", headers=session_headers, json={"acknowledged": True})
 
     # Simulate Gemini 429 / rate limit / timeout exception
     with patch("app.services.ai_service.AIService.evaluate_subjective_answer", side_effect=RuntimeError("ResourceExhausted: 429 Quota Exceeded")):

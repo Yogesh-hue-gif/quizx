@@ -47,26 +47,35 @@ class AIService:
             return t[start:end]
         return t
 
-    def _call_gemini(self, prompt: str, system_instruction: Optional[str] = None, json_mode: bool = False) -> str:
+    def _call_gemini(self, prompt: str, system_instruction: Optional[str] = None, json_mode: bool = False, fast_fail: bool = False) -> str:
         """
         Communicates with the Google Gemini API with error handling, retries, and model fallbacks.
         """
         if not self.enabled:
             raise ValueError("Gemini API key is not configured.")
             
-        max_retries = 3
-        backoff_seconds = 2
+        max_retries = 1 if fast_fail else 3
+        backoff_seconds = 1 if fast_fail else 2
+        candidates = self.model_candidates[:2] if fast_fail else self.model_candidates
         
         full_prompt = prompt
         if system_instruction:
             full_prompt = f"{system_instruction}\n\nUser Request/Prompt:\n{prompt}"
+
+        gen_config = {"response_mime_type": "application/json"} if json_mode else None
             
         for attempt in range(max_retries):
             # Try available model candidates
-            for candidate in self.model_candidates:
+            for candidate in candidates:
                 try:
                     model = genai.GenerativeModel(model_name=candidate)
-                    response = model.generate_content(full_prompt)
+                    if gen_config:
+                        try:
+                            response = model.generate_content(full_prompt, generation_config=gen_config)
+                        except Exception:
+                            response = model.generate_content(full_prompt)
+                    else:
+                        response = model.generate_content(full_prompt)
                     if response and response.text:
                         return response.text
                 except Exception as model_err:
@@ -288,8 +297,9 @@ class AIService:
         """
         
         try:
-            raw_response = self._call_gemini(prompt, system_instruction=system_instruction, json_mode=True)
-            res_json = json.loads(raw_response)
+            raw_response = self._call_gemini(prompt, system_instruction=system_instruction, json_mode=True, fast_fail=True)
+            cleaned = self._clean_json_str(raw_response)
+            res_json = json.loads(cleaned)
             if "score" in res_json and res_json["score"] is not None:
                 res_json["score"] = float(res_json["score"])
             return res_json
@@ -325,8 +335,9 @@ class AIService:
         }}
         """
         try:
-            raw_response = self._call_gemini(prompt, system_instruction=system_instruction, json_mode=True)
-            return json.loads(raw_response)
+            raw_response = self._call_gemini(prompt, system_instruction=system_instruction, json_mode=True, fast_fail=True)
+            cleaned = self._clean_json_str(raw_response)
+            return json.loads(cleaned)
         except Exception as e:
             logger.error(f"Error producing learning analytics: {str(e)}")
             return {"weak_topics": [], "strong_topics": [], "recommendations": []}

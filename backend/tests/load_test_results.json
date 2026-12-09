@@ -8,12 +8,12 @@
     "server_err_5xx": 0,
     "timeouts": 0,
     "connection_errors": 0,
-    "rps": 220.61,
-    "p50": 300.45,
-    "p90": 410.0,
-    "p95": 423.31,
-    "p99": 434.98,
-    "max": 444.69,
+    "rps": 187.64,
+    "p50": 358.85,
+    "p90": 491.45,
+    "p95": 500.23,
+    "p99": 509.14,
+    "max": 512.1,
     "status_codes": {
       "200": 100
     },
@@ -21,29 +21,23 @@
   },
   "exam_load": {
     "name": "Exam Load (/exam-info)",
-    "total": 200,
+    "total": 100,
     "success_2xx": 100,
     "rate_limited_429": 0,
     "client_err_4xx": 0,
     "server_err_5xx": 0,
     "timeouts": 0,
     "connection_errors": 0,
-    "rps": 122.59,
-    "p50": 795.75,
-    "p90": 1353.47,
-    "p95": 1438.42,
-    "p99": 1529.15,
-    "max": 1550.76,
+    "rps": 32.85,
+    "p50": 1945.96,
+    "p90": 2797.02,
+    "p95": 2834.33,
+    "p99": 2904.05,
+    "max": 2949.79,
     "status_codes": {
       "200": 100
     },
-    "errors": [
-      "Candidate ID mismatch! Cross-student contamination detected",
-      "Candidate ID mismatch! Cross-student contamination detected",
-      "Candidate ID mismatch! Cross-student contamination detected",
-      "Candidate ID mismatch! Cross-student contamination detected",
-      "Candidate ID mismatch! Cross-student contamination detected"
-    ]
+    "errors": []
   },
   "autosave": {
     "name": "Autosave (/save-progress)",
@@ -54,12 +48,12 @@
     "server_err_5xx": 0,
     "timeouts": 0,
     "connection_errors": 0,
-    "rps": 82.78,
-    "p50": 199.18,
-    "p90": 2538.58,
-    "p95": 2934.01,
-    "p99": 3194.19,
-    "max": 3586.83,
+    "rps": 103.26,
+    "p50": 139.19,
+    "p90": 1461.63,
+    "p95": 1684.52,
+    "p99": 2002.92,
+    "max": 2343.55,
     "status_codes": {
       "200": 514,
       "400": 1
@@ -75,12 +69,12 @@
     "server_err_5xx": 0,
     "timeouts": 0,
     "connection_errors": 0,
-    "rps": 16.07,
-    "p50": 2800.1,
-    "p90": 3399.11,
-    "p95": 3461.53,
-    "p99": 3943.9,
-    "max": 4042.05,
+    "rps": 20.05,
+    "p50": 1778.08,
+    "p90": 2089.61,
+    "p95": 2284.24,
+    "p99": 2515.15,
+    "max": 2767.92,
     "status_codes": {
       "200": 100
     },
@@ -95,12 +89,12 @@
     "server_err_5xx": 0,
     "timeouts": 0,
     "connection_errors": 0,
-    "rps": 0.32,
-    "p50": 198.1,
-    "p90": 548.17,
-    "p95": 548.17,
-    "p99": 548.17,
-    "max": 548.17,
+    "rps": 0.4,
+    "p50": 15.3,
+    "p90": 310.07,
+    "p95": 310.07,
+    "p99": 310.07,
+    "max": 310.07,
     "status_codes": {
       "200": 2
     },
@@ -117,12 +111,12 @@
     "server_err_5xx": 0,
     "timeouts": 0,
     "connection_errors": 0,
-    "rps": 1.45,
-    "p50": 219.04,
-    "p90": 936.99,
-    "p95": 936.99,
-    "p99": 936.99,
-    "max": 936.99,
+    "rps": 1.8,
+    "p50": 32.52,
+    "p90": 832.26,
+    "p95": 832.26,
+    "p99": 832.26,
+    "max": 832.26,
     "status_codes": {
       "200": 9
     },
@@ -137,12 +131,12 @@
     "server_err_5xx": 0,
     "timeouts": 0,
     "connection_errors": 0,
-    "rps": 185.59,
-    "p50": 245.16,
-    "p90": 405.6,
-    "p95": 434.11,
-    "p99": 466.92,
-    "max": 466.92,
+    "rps": 176.99,
+    "p50": 244.25,
+    "p90": 429.95,
+    "p95": 451.41,
+    "p99": 531.28,
+    "max": 531.28,
     "status_codes": {
       "200": 98
     },
@@ -157,52 +151,52 @@
     {
       "users": 10,
       "requests": 10,
-      "rps": 262.1,
+      "rps": 119.1,
       "success_2xx": 10,
-      "p95_ms": 32.87
+      "p95_ms": 72.88
     },
     {
       "users": 25,
       "requests": 25,
-      "rps": 268.2,
+      "rps": 108.5,
       "success_2xx": 25,
-      "p95_ms": 82.34
+      "p95_ms": 196.67
     },
     {
       "users": 50,
       "requests": 50,
-      "rps": 236.0,
+      "rps": 83.0,
       "success_2xx": 50,
-      "p95_ms": 187.1
+      "p95_ms": 526.23
     },
     {
       "users": 75,
       "requests": 75,
-      "rps": 231.2,
+      "rps": 82.6,
       "success_2xx": 75,
-      "p95_ms": 284.59
+      "p95_ms": 824.7
     },
     {
       "users": 100,
       "requests": 100,
-      "rps": 251.7,
+      "rps": 87.5,
       "success_2xx": 100,
-      "p95_ms": 346.3
+      "p95_ms": 977.06
     }
   ],
   "data_integrity": {
     "expected_students": 100,
     "actual_candidates": 101,
-    "actual_credentials": 201,
+    "actual_credentials": 101,
     "actual_submissions": 101,
     "submitted_count": 99,
     "auto_submitted_count": 2,
-    "lost_answers_count": 31,
+    "lost_answers_count": 0,
     "cross_student_contamination": 0,
     "scores_verified": true,
     "sample_table": [
       {
-        "student": "LOADTEST-004",
+        "student": "LOADTEST-002",
         "attempt": 1,
         "answers_count": 32,
         "score": 40.0,
@@ -211,7 +205,7 @@
         "integrity": "PASS"
       },
       {
-        "student": "LOADTEST-007",
+        "student": "LOADTEST-008",
         "attempt": 1,
         "answers_count": 32,
         "score": 40.0,
@@ -220,7 +214,7 @@
         "integrity": "PASS"
       },
       {
-        "student": "LOADTEST-013",
+        "student": "LOADTEST-018",
         "attempt": 1,
         "answers_count": 32,
         "score": 40.0,
@@ -229,7 +223,7 @@
         "integrity": "PASS"
       },
       {
-        "student": "LOADTEST-005",
+        "student": "LOADTEST-003",
         "attempt": 1,
         "answers_count": 32,
         "score": 40.0,
@@ -238,25 +232,7 @@
         "integrity": "PASS"
       },
       {
-        "student": "LOADTEST-100",
-        "attempt": 1,
-        "answers_count": 32,
-        "score": 8.0,
-        "status": "auto_submitted",
-        "reason": "TAB_SWITCH",
-        "integrity": "PASS"
-      },
-      {
-        "student": "LOADTEST-010",
-        "attempt": 1,
-        "answers_count": 32,
-        "score": 40.0,
-        "status": "submitted",
-        "reason": "normal",
-        "integrity": "PASS"
-      },
-      {
-        "student": "LOADTEST-014",
+        "student": "LOADTEST-019",
         "attempt": 1,
         "answers_count": 32,
         "score": 40.0,
@@ -274,7 +250,16 @@
         "integrity": "PASS"
       },
       {
-        "student": "LOADTEST-001",
+        "student": "LOADTEST-100",
+        "attempt": 1,
+        "answers_count": 32,
+        "score": 8.0,
+        "status": "auto_submitted",
+        "reason": "TAB_SWITCH",
+        "integrity": "PASS"
+      },
+      {
+        "student": "LOADTEST-016",
         "attempt": 1,
         "answers_count": 32,
         "score": 40.0,
@@ -283,7 +268,16 @@
         "integrity": "PASS"
       },
       {
-        "student": "LOADTEST-002",
+        "student": "LOADTEST-009",
+        "attempt": 1,
+        "answers_count": 32,
+        "score": 40.0,
+        "status": "submitted",
+        "reason": "normal",
+        "integrity": "PASS"
+      },
+      {
+        "student": "LOADTEST-004",
         "attempt": 1,
         "answers_count": 32,
         "score": 40.0,

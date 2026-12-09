@@ -1,0 +1,173 @@
+{
+  "routes_desktop": [
+    {
+      "route": "/",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/login",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 403 ()",
+        "[GSI_LOGGER]: The given origin is not allowed for the given client ID."
+      ],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/register",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 403 ()",
+        "[GSI_LOGGER]: The given origin is not allowed for the given client ID."
+      ],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/guide",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/portal",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/reset-password",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/verify-student",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "server_5xx": []
+    }
+  ],
+  "routes_mobile": [
+    {
+      "route": "/",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/login",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 403 ()",
+        "[GSI_LOGGER]: The given origin is not allowed for the given client ID."
+      ],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/register",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 403 ()",
+        "[GSI_LOGGER]: The given origin is not allowed for the given client ID."
+      ],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/guide",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/portal",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/reset-password",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "server_5xx": []
+    },
+    {
+      "route": "/verify-student",
+      "title": "EduQuizX - AI Dynamic Examination & Student Management System",
+      "horizontal_overflow": false,
+      "images_missing_alt": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "server_5xx": []
+    }
+  ],
+  "teacher_dashboard": {
+    "url": "http://localhost:3000/dashboard/teacher",
+    "live_monitor_opened": false,
+    "console_errors": [
+      "Failed to load resource: the server responded with a status of 403 ()",
+      "[GSI_LOGGER]: The given origin is not allowed for the given client ID."
+    ],
+    "page_errors": [],
+    "http_4xx_5xx": [
+      "403 https://accounts.google.com/gsi/button?theme=outline&size=large&width=380&text=continue_with&shape=rectangular&logo_alignment=left&is_fedcm_supported=true&ux_mode=popup&fedcm_button=false&client_id=716730043675-rq3tq97avgrrbtjoup3hjdhteg4k7pql.apps.googleusercontent.com&iframe_id=gsi_170689_172238&cas=ZxyQDxcGUfQ%2BngJ6UZ4j5AHs%2BR%2FGSPakDW52iSvcVT4"
+    ]
+  },
+  "student_dashboard": {
+    "url": "http://localhost:3000/dashboard/student",
+    "page_errors": [],
+    "body_has_student_text": true
+  },
+  "exam_e2e_and_proctoring": {
+    "landed_on_instructions": true,
+    "katex_elements_rendered": 1,
+    "timer_text_changed_over_2_5s": true,
+    "reload_recovered_session": true,
+    "heartbeats_in_3s_window": 0,
+    "strike1_warning_visible": true,
+    "strike2_auto_submit_ui_locked": true,
+    "teacher_dashboard_saw_candidate": false,
+    "console_errors": [],
+    "page_errors": []
+  }
+}

@@ -508,7 +508,7 @@ export default function GradebookAnalytics({ exams }: GradebookAnalyticsProps) {
               </div>
               <div className="flex items-center gap-2">
                 <a
-                  href={`${API_V1}/reports/submission-detail/${studentAnswerModal.submission_id}/printable`}
+                  href={`${API_V1}/reports/submission-detail/${studentAnswerModal.submission_id}/printable?token=${encodeURIComponent(token || "")}`}
                   target="_blank"
                   rel="noreferrer"
                   className="px-3 py-1.5 rounded-lg bg-[#C84B18]/10 text-[#C84B18] hover:bg-[#C84B18]/20 font-bold text-xs flex items-center gap-1.5 transition-all"
@@ -588,7 +588,7 @@ export default function GradebookAnalytics({ exams }: GradebookAnalyticsProps) {
 
             <div className="pt-3 border-t border-[#E5E0D8] dark:border-[#292524] flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5 sm:gap-0 shrink-0">
               <a
-                href={`${API_V1}/reports/submission-detail/${studentAnswerModal.submission_id}/printable`}
+                href={`${API_V1}/reports/submission-detail/${studentAnswerModal.submission_id}/printable?token=${encodeURIComponent(token || "")}`}
                 target="_blank"
                 rel="noreferrer"
                 className="text-xs text-[#C84B18] font-bold hover:underline flex items-center gap-1"

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, 
 from pydantic import BaseModel, EmailStr
 import json
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from datetime import datetime, timedelta
 from jose import jwt
 from app.database import get_db
@@ -118,10 +119,16 @@ def register(user_in: UserCreate, response: Response, db: Session = Depends(get_
 
 @router.post("/login", response_model=Token, dependencies=[Depends(rate_limit_dependency(max_requests=15, window_seconds=60))])
 def login(login_in: UserLogin, response: Response, db: Session = Depends(get_db)):
+    ident = login_in.email.strip()
     user = db.query(User).filter(
-        (User.email == login_in.email) | (User.full_name.ilike(login_in.email.strip())),
+        func.lower(User.email) == ident.lower(),
         User.is_deleted == False
     ).first()
+    if not user:
+        user = db.query(User).filter(
+            User.full_name.ilike(ident),
+            User.is_deleted == False
+        ).first()
     if not user or not verify_password(login_in.password, user.hashed_password):
         raise HTTPException(status_code=400, detail="Incorrect email, username, or password")
     if not user.is_active:
@@ -219,7 +226,6 @@ def google_auth(
 
     # Parse and cryptographically verify GIS Google ID Token if passed
     if payload.token:
-        token_verified = False
         try:
             from google.oauth2 import id_token
             from google.auth.transport import requests as google_requests
@@ -238,9 +244,11 @@ def google_auth(
                 full_name = id_info["name"]
             if "picture" in id_info:
                 avatar_url = id_info["picture"]
-            token_verified = True
         except Exception:
-            # Fallback for dev / mock JWT tokens
+            # Strict security: Never accept unverified tokens in production or when GOOGLE_CLIENT_ID is configured
+            if settings.ENVIRONMENT == "production" or settings.GOOGLE_CLIENT_ID:
+                raise HTTPException(status_code=401, detail="Invalid or unverified Google ID token")
+            # Dev-only fallback for unsigned mock JWT tokens when GOOGLE_CLIENT_ID is unset
             try:
                 import base64
                 token_parts = payload.token.split(".")
@@ -256,7 +264,9 @@ def google_auth(
                     if "picture" in decoded_claims:
                         avatar_url = decoded_claims["picture"]
             except Exception:
-                pass
+                raise HTTPException(status_code=401, detail="Invalid Google authentication token")
+    elif settings.ENVIRONMENT == "production":
+        raise HTTPException(status_code=401, detail="Cryptographically verified Google ID token is required in production")
 
     if not email:
         raise HTTPException(status_code=400, detail="Google authentication did not provide a valid email address")
@@ -296,8 +306,6 @@ def google_auth(
             user.avatar_url = avatar_url
         user.auth_provider = "google"
         user.last_login_at = now_utc()
-        if payload.role and payload.role in ["teacher", "student"]:
-            user.role = payload.role
         db.commit()
         db.refresh(user)
 

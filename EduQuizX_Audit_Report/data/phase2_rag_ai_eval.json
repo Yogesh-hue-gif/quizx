@@ -1,0 +1,497 @@
+{
+  "has_gemini_key": true,
+  "offline_hash_rag_unfiltered": {
+    "precision_at_1": 0.5,
+    "precision_at_2": 0.4167,
+    "recall_at_2": 0.8333,
+    "mrr": 0.6667,
+    "avg_latency_ms": 0.2,
+    "cross_subject_contamination": 0,
+    "queries": [
+      {
+        "query": "How does Raft elect a leader and what states can servers be in?",
+        "expected": "doc_ds_1",
+        "retrieved_docs": [
+          "doc_ds_1",
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.7797,
+          0.778
+        ],
+        "latency_ms": 0.2
+      },
+      {
+        "query": "What is the role of AppendEntries heartbeats and term numbers?",
+        "expected": "doc_ds_1",
+        "retrieved_docs": [
+          "doc_bio_distractor",
+          "doc_ds_1"
+        ],
+        "scores": [
+          0.8424,
+          0.7763
+        ],
+        "latency_ms": 0.2
+      },
+      {
+        "query": "How does Optimistic Concurrency Control validate transactions at commit time?",
+        "expected": "doc_db_1",
+        "retrieved_docs": [
+          "doc_db_1",
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.8241,
+          0.8027
+        ],
+        "latency_ms": 0.19
+      },
+      {
+        "query": "Why does Strict 2PL prevent cascading aborts?",
+        "expected": "doc_db_1",
+        "retrieved_docs": [
+          "doc_db_1",
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.8147,
+          0.7796
+        ],
+        "latency_ms": 0.19
+      },
+      {
+        "query": "Where do light-dependent reactions happen in chloroplasts?",
+        "expected": "doc_bio_distractor",
+        "retrieved_docs": [
+          "doc_db_1",
+          "doc_ds_1"
+        ],
+        "scores": [
+          0.7731,
+          0.7628
+        ],
+        "latency_ms": 0.23
+      },
+      {
+        "query": "Which enzyme fixes carbon dioxide in the Calvin cycle?",
+        "expected": "doc_bio_distractor",
+        "retrieved_docs": [
+          "doc_db_1",
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.8132,
+          0.7288
+        ],
+        "latency_ms": 0.21
+      }
+    ]
+  },
+  "offline_hash_rag_filtered": {
+    "precision_at_1": 1.0,
+    "precision_at_2": 1.0,
+    "recall_at_2": 1.0,
+    "mrr": 1.0,
+    "avg_latency_ms": 0.1,
+    "cross_subject_contamination": 0,
+    "queries": [
+      {
+        "query": "How does Raft elect a leader and what states can servers be in?",
+        "expected": "doc_ds_1",
+        "retrieved_docs": [
+          "doc_ds_1"
+        ],
+        "scores": [
+          0.7797
+        ],
+        "latency_ms": 0.1
+      },
+      {
+        "query": "What is the role of AppendEntries heartbeats and term numbers?",
+        "expected": "doc_ds_1",
+        "retrieved_docs": [
+          "doc_ds_1"
+        ],
+        "scores": [
+          0.7763
+        ],
+        "latency_ms": 0.1
+      },
+      {
+        "query": "How does Optimistic Concurrency Control validate transactions at commit time?",
+        "expected": "doc_db_1",
+        "retrieved_docs": [
+          "doc_db_1"
+        ],
+        "scores": [
+          0.8241
+        ],
+        "latency_ms": 0.1
+      },
+      {
+        "query": "Why does Strict 2PL prevent cascading aborts?",
+        "expected": "doc_db_1",
+        "retrieved_docs": [
+          "doc_db_1"
+        ],
+        "scores": [
+          0.8147
+        ],
+        "latency_ms": 0.1
+      },
+      {
+        "query": "Where do light-dependent reactions happen in chloroplasts?",
+        "expected": "doc_bio_distractor",
+        "retrieved_docs": [
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.7146
+        ],
+        "latency_ms": 0.09
+      },
+      {
+        "query": "Which enzyme fixes carbon dioxide in the Calvin cycle?",
+        "expected": "doc_bio_distractor",
+        "retrieved_docs": [
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.7288
+        ],
+        "latency_ms": 0.1
+      }
+    ]
+  },
+  "deletion_sync_removed_all_chunks": true,
+  "ai_reliability": {
+    "missing_key_generate_falls_back_to_mock": true,
+    "missing_key_subjective_empty_answer_score": {
+      "score": 4.0,
+      "max_score": 5.0,
+      "feedback": "Good attempt (mocked review).",
+      "hallucination_detected": false
+    },
+    "malformed_json_generate_fallback_count": 2,
+    "malformed_json_subjective_pending_review": {
+      "score": null,
+      "max_score": 5.0,
+      "feedback": "AI evaluation unavailable; pending manual instructor grading.",
+      "hallucination_detected": false
+    },
+    "timeout_generate_fallback_count": 1,
+    "timeout_subjective_safe_dict": {
+      "score": null,
+      "max_score": 5.0,
+      "feedback": "AI evaluation unavailable; pending manual instructor grading.",
+      "hallucination_detected": false
+    }
+  },
+  "live_gemini_rag_unfiltered": {
+    "precision_at_1": 0.5,
+    "precision_at_2": 0.4167,
+    "recall_at_2": 0.8333,
+    "mrr": 0.6667,
+    "avg_latency_ms": 580.45,
+    "cross_subject_contamination": 0,
+    "queries": [
+      {
+        "query": "How does Raft elect a leader and what states can servers be in?",
+        "expected": "doc_ds_1",
+        "retrieved_docs": [
+          "doc_ds_1",
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.7797,
+          0.778
+        ],
+        "latency_ms": 611.09
+      },
+      {
+        "query": "What is the role of AppendEntries heartbeats and term numbers?",
+        "expected": "doc_ds_1",
+        "retrieved_docs": [
+          "doc_bio_distractor",
+          "doc_ds_1"
+        ],
+        "scores": [
+          0.8424,
+          0.7763
+        ],
+        "latency_ms": 605.4
+      },
+      {
+        "query": "How does Optimistic Concurrency Control validate transactions at commit time?",
+        "expected": "doc_db_1",
+        "retrieved_docs": [
+          "doc_db_1",
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.8241,
+          0.8027
+        ],
+        "latency_ms": 435.0
+      },
+      {
+        "query": "Why does Strict 2PL prevent cascading aborts?",
+        "expected": "doc_db_1",
+        "retrieved_docs": [
+          "doc_db_1",
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.8147,
+          0.7796
+        ],
+        "latency_ms": 407.5
+      },
+      {
+        "query": "Where do light-dependent reactions happen in chloroplasts?",
+        "expected": "doc_bio_distractor",
+        "retrieved_docs": [
+          "doc_db_1",
+          "doc_ds_1"
+        ],
+        "scores": [
+          0.7731,
+          0.7628
+        ],
+        "latency_ms": 651.88
+      },
+      {
+        "query": "Which enzyme fixes carbon dioxide in the Calvin cycle?",
+        "expected": "doc_bio_distractor",
+        "retrieved_docs": [
+          "doc_db_1",
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.8132,
+          0.7288
+        ],
+        "latency_ms": 771.83
+      }
+    ]
+  },
+  "live_gemini_rag_filtered": {
+    "precision_at_1": 1.0,
+    "precision_at_2": 1.0,
+    "recall_at_2": 1.0,
+    "mrr": 1.0,
+    "avg_latency_ms": 499.23,
+    "cross_subject_contamination": 0,
+    "queries": [
+      {
+        "query": "How does Raft elect a leader and what states can servers be in?",
+        "expected": "doc_ds_1",
+        "retrieved_docs": [
+          "doc_ds_1"
+        ],
+        "scores": [
+          0.7797
+        ],
+        "latency_ms": 403.26
+      },
+      {
+        "query": "What is the role of AppendEntries heartbeats and term numbers?",
+        "expected": "doc_ds_1",
+        "retrieved_docs": [
+          "doc_ds_1"
+        ],
+        "scores": [
+          0.7763
+        ],
+        "latency_ms": 340.15
+      },
+      {
+        "query": "How does Optimistic Concurrency Control validate transactions at commit time?",
+        "expected": "doc_db_1",
+        "retrieved_docs": [
+          "doc_db_1"
+        ],
+        "scores": [
+          0.8241
+        ],
+        "latency_ms": 671.64
+      },
+      {
+        "query": "Why does Strict 2PL prevent cascading aborts?",
+        "expected": "doc_db_1",
+        "retrieved_docs": [
+          "doc_db_1"
+        ],
+        "scores": [
+          0.8147
+        ],
+        "latency_ms": 605.99
+      },
+      {
+        "query": "Where do light-dependent reactions happen in chloroplasts?",
+        "expected": "doc_bio_distractor",
+        "retrieved_docs": [
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.7146
+        ],
+        "latency_ms": 441.96
+      },
+      {
+        "query": "Which enzyme fixes carbon dioxide in the Calvin cycle?",
+        "expected": "doc_bio_distractor",
+        "retrieved_docs": [
+          "doc_bio_distractor"
+        ],
+        "scores": [
+          0.7288
+        ],
+        "latency_ms": 532.35
+      }
+    ]
+  },
+  "live_gemini_generation": {
+    "total_gen_ms": 52673.15,
+    "mcq_sample": [
+      {
+        "status": "SUCCESS",
+        "concept": "Raft Consensus",
+        "difficulty": "Medium",
+        "bloom": "Analyze",
+        "marks": 5,
+        "question_type": "MCQ",
+        "question": "What is the primary operational role of Every contains?",
+        "question_text": "What is the primary operational role of Every contains?",
+        "options": [
+          "It operates independently in Raft Consensus.",
+          "It is constrained to baseline standard parameters.",
+          "It serves as a secondary fallback model.",
+          "Every RPC contains a monotonically increasing term number."
+        ],
+        "correct_answer": "Every RPC contains a monotonically increasing term number.",
+        "explanation": "Grounded directly in syllabus content: 'Every RPC contains a monotonically increasing term number'",
+        "source_used": "Every RPC contains a monotonically increasing term number",
+        "citation_text": "Every RPC contains a monotonically increasing term number",
+        "confidence_score": "0.95"
+      },
+      {
+        "status": "SUCCESS",
+        "concept": "Raft Consensus",
+        "difficulty": "Medium",
+        "bloom": "Analyze",
+        "marks": 5,
+        "question_type": "MCQ",
+        "question": "How is Candidate receives defined in Raft Consensus?",
+        "question_text": "How is Candidate receives defined in Raft Consensus?",
+        "options": [
+          "It serves as a secondary fallback model.",
+          "It operates independently in Raft Consensus.",
+          "If a candidate receives votes from a majority quorum.",
+          "It is constrained to baseline standard parameters."
+        ],
+        "correct_answer": "If a candidate receives votes from a majority quorum.",
+        "explanation": "Grounded directly in syllabus content: 'If a candidate receives votes from a majority quorum of N/2 + 1 servers in the cluster, it transitions to Leader state a'",
+        "source_used": "If a candidate receives votes from a majority quorum of N/2 + 1 servers in the cluster, it transitions to Leader state a",
+        "citation_text": "If a candidate receives votes from a majority quorum of N/2 + 1 servers in the cluster, it transitions to Leader state a",
+        "confidence_score": "0.95"
+      }
+    ],
+    "tf_sample": [
+      {
+        "status": "SUCCESS",
+        "concept": "Concurrency Control",
+        "difficulty": "Easy",
+        "bloom": "Understand",
+        "marks": 5,
+        "question_type": "TRUE_FALSE",
+        "question": "What is the primary operational role of Optimistic concurrency?",
+        "question_text": "What is the primary operational role of Optimistic concurrency?",
+        "options": [
+          "True",
+          "False"
+        ],
+        "correct_answer": "True",
+        "explanation": "Grounded directly in syllabus content: 'Optimistic Concurrency Control (OCC) assumes conflicts are rare and validates read-write sets only at commit time using '",
+        "source_used": "Optimistic Concurrency Control (OCC) assumes conflicts are rare and validates read-write sets only at commit time using ",
+        "citation_text": "Optimistic Concurrency Control (OCC) assumes conflicts are rare and validates read-write sets only at commit time using ",
+        "confidence_score": "0.95"
+      }
+    ],
+    "subj_sample": [
+      {
+        "status": "SUCCESS",
+        "concept": "Cas Atomicity",
+        "difficulty": "Hard",
+        "bloom": "Analyze",
+        "marks": 5,
+        "question_type": "SHORT_ANSWER",
+        "question": "What is the primary operational role of Optimistic concurrency?",
+        "question_text": "What is the primary operational role of Optimistic concurrency?",
+        "options": null,
+        "correct_answer": "Optimistic Concurrency Control (OCC) assumes conflicts are rare and.",
+        "explanation": "Grounded directly in syllabus content: 'Optimistic Concurrency Control (OCC) assumes conflicts are rare and validates read-write sets only at commit time using '",
+        "source_used": "Optimistic Concurrency Control (OCC) assumes conflicts are rare and validates read-write sets only at commit time using ",
+        "citation_text": "Optimistic Concurrency Control (OCC) assumes conflicts are rare and validates read-write sets only at commit time using ",
+        "confidence_score": "0.95"
+      }
+    ]
+  },
+  "live_gemini_subjective_calibration": [
+    {
+      "label": "fully_correct",
+      "human_ref": 5.0,
+      "ai_score": null,
+      "abs_err": null,
+      "hallucination_detected": false,
+      "feedback": "AI evaluation unavailable; pending manual instructor grading.",
+      "latency_ms": 629.65
+    },
+    {
+      "label": "partially_correct",
+      "human_ref": 2.5,
+      "ai_score": null,
+      "abs_err": null,
+      "hallucination_detected": false,
+      "feedback": "AI evaluation unavailable; pending manual instructor grading.",
+      "latency_ms": 918.88
+    },
+    {
+      "label": "alternative_valid",
+      "human_ref": 4.5,
+      "ai_score": null,
+      "abs_err": null,
+      "hallucination_detected": false,
+      "feedback": "AI evaluation unavailable; pending manual instructor grading.",
+      "latency_ms": 401.91
+    },
+    {
+      "label": "math_notation_typos",
+      "human_ref": 3.5,
+      "ai_score": null,
+      "abs_err": null,
+      "hallucination_detected": false,
+      "feedback": "AI evaluation unavailable; pending manual instructor grading.",
+      "latency_ms": 400.29
+    },
+    {
+      "label": "incorrect_answer",
+      "human_ref": 0.0,
+      "ai_score": null,
+      "abs_err": null,
+      "hallucination_detected": false,
+      "feedback": "AI evaluation unavailable; pending manual instructor grading.",
+      "latency_ms": 554.18
+    },
+    {
+      "label": "empty_answer",
+      "human_ref": 0.0,
+      "ai_score": null,
+      "abs_err": null,
+      "hallucination_detected": false,
+      "feedback": "AI evaluation unavailable; pending manual instructor grading.",
+      "latency_ms": 517.53
+    }
+  ]
+}

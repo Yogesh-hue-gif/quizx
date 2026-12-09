@@ -1,0 +1,927 @@
+{
+  "timestamp_utc": "2026-12-08T11:28:46.775956+00:00",
+  "target_url": "http://127.0.0.1:8765",
+  "scaling_tiers": [
+    {
+      "n_users": 10,
+      "login": {
+        "name": "login",
+        "total": 10,
+        "success_2xx": 10,
+        "error_count": 0,
+        "status_codes": {
+          "200": 10
+        },
+        "duration_s": 0.049,
+        "rps": 204.57,
+        "mean_ms": 35.22,
+        "p50_ms": 35.29,
+        "p90_ms": 40.1,
+        "p95_ms": 40.13,
+        "p99_ms": 40.13,
+        "max_ms": 40.13,
+        "avg_payload_bytes": 713.0,
+        "sample_errors": []
+      },
+      "start_exam": {
+        "name": "start_exam",
+        "total": 10,
+        "success_2xx": 10,
+        "error_count": 0,
+        "status_codes": {
+          "200": 10
+        },
+        "duration_s": 0.022,
+        "rps": 454.69,
+        "mean_ms": 15.5,
+        "p50_ms": 16.94,
+        "p90_ms": 18.69,
+        "p95_ms": 20.74,
+        "p99_ms": 20.74,
+        "max_ms": 20.74,
+        "avg_payload_bytes": 188.0,
+        "sample_errors": []
+      },
+      "exam_info": {
+        "name": "exam_info",
+        "total": 10,
+        "success_2xx": 10,
+        "error_count": 0,
+        "status_codes": {
+          "200": 10
+        },
+        "duration_s": 0.028,
+        "rps": 357.73,
+        "mean_ms": 18.11,
+        "p50_ms": 20.07,
+        "p90_ms": 25.51,
+        "p95_ms": 25.93,
+        "p99_ms": 25.93,
+        "max_ms": 25.93,
+        "avg_payload_bytes": 7060.0,
+        "sample_errors": []
+      },
+      "save_progress": {
+        "name": "save_progress",
+        "total": 10,
+        "success_2xx": 10,
+        "error_count": 0,
+        "status_codes": {
+          "200": 10
+        },
+        "duration_s": 0.027,
+        "rps": 376.55,
+        "mean_ms": 20.29,
+        "p50_ms": 21.64,
+        "p90_ms": 23.91,
+        "p95_ms": 25.31,
+        "p99_ms": 25.31,
+        "max_ms": 25.31,
+        "avg_payload_bytes": 143.0,
+        "sample_errors": []
+      },
+      "heartbeat": {
+        "name": "heartbeat",
+        "total": 10,
+        "success_2xx": 10,
+        "error_count": 0,
+        "status_codes": {
+          "200": 10
+        },
+        "duration_s": 0.016,
+        "rps": 625.06,
+        "mean_ms": 9.61,
+        "p50_ms": 8.8,
+        "p90_ms": 13.5,
+        "p95_ms": 14.17,
+        "p99_ms": 14.17,
+        "max_ms": 14.17,
+        "avg_payload_bytes": 45.0,
+        "sample_errors": []
+      },
+      "live_monitor": {
+        "name": "live_monitor",
+        "total": 5,
+        "success_2xx": 5,
+        "error_count": 0,
+        "status_codes": {
+          "200": 5
+        },
+        "duration_s": 0.022,
+        "rps": 231.72,
+        "mean_ms": 4.31,
+        "p50_ms": 4.14,
+        "p90_ms": 5.07,
+        "p95_ms": 5.07,
+        "p99_ms": 5.07,
+        "max_ms": 5.07,
+        "avg_payload_bytes": 12361.0,
+        "sample_errors": []
+      },
+      "submit": {
+        "name": "submit",
+        "total": 10,
+        "success_2xx": 10,
+        "error_count": 0,
+        "status_codes": {
+          "200": 10
+        },
+        "duration_s": 0.052,
+        "rps": 192.15,
+        "mean_ms": 39.14,
+        "p50_ms": 36.91,
+        "p90_ms": 48.93,
+        "p95_ms": 49.6,
+        "p99_ms": 49.6,
+        "max_ms": 49.6,
+        "avg_payload_bytes": 7485.0,
+        "sample_errors": []
+      },
+      "integrity": {
+        "expected": 10,
+        "candidates": 10,
+        "credentials": 10,
+        "submitted": 10,
+        "pass": true
+      }
+    },
+    {
+      "n_users": 25,
+      "login": {
+        "name": "login",
+        "total": 25,
+        "success_2xx": 25,
+        "error_count": 0,
+        "status_codes": {
+          "200": 25
+        },
+        "duration_s": 0.113,
+        "rps": 221.09,
+        "mean_ms": 75.86,
+        "p50_ms": 87.35,
+        "p90_ms": 98.57,
+        "p95_ms": 109.42,
+        "p99_ms": 110.03,
+        "max_ms": 110.03,
+        "avg_payload_bytes": 713.0,
+        "sample_errors": []
+      },
+      "start_exam": {
+        "name": "start_exam",
+        "total": 25,
+        "success_2xx": 25,
+        "error_count": 0,
+        "status_codes": {
+          "200": 25
+        },
+        "duration_s": 0.083,
+        "rps": 301.97,
+        "mean_ms": 49.66,
+        "p50_ms": 47.33,
+        "p90_ms": 71.4,
+        "p95_ms": 78.17,
+        "p99_ms": 79.0,
+        "max_ms": 79.0,
+        "avg_payload_bytes": 188.0,
+        "sample_errors": []
+      },
+      "exam_info": {
+        "name": "exam_info",
+        "total": 25,
+        "success_2xx": 25,
+        "error_count": 0,
+        "status_codes": {
+          "200": 25
+        },
+        "duration_s": 0.091,
+        "rps": 273.36,
+        "mean_ms": 52.29,
+        "p50_ms": 49.92,
+        "p90_ms": 76.13,
+        "p95_ms": 85.72,
+        "p99_ms": 87.37,
+        "max_ms": 87.37,
+        "avg_payload_bytes": 7060.0,
+        "sample_errors": []
+      },
+      "save_progress": {
+        "name": "save_progress",
+        "total": 25,
+        "success_2xx": 25,
+        "error_count": 0,
+        "status_codes": {
+          "200": 25
+        },
+        "duration_s": 0.09,
+        "rps": 277.6,
+        "mean_ms": 53.65,
+        "p50_ms": 48.99,
+        "p90_ms": 77.64,
+        "p95_ms": 78.63,
+        "p99_ms": 79.45,
+        "max_ms": 79.45,
+        "avg_payload_bytes": 143.0,
+        "sample_errors": []
+      },
+      "heartbeat": {
+        "name": "heartbeat",
+        "total": 25,
+        "success_2xx": 25,
+        "error_count": 0,
+        "status_codes": {
+          "200": 25
+        },
+        "duration_s": 0.075,
+        "rps": 332.15,
+        "mean_ms": 45.36,
+        "p50_ms": 45.22,
+        "p90_ms": 64.06,
+        "p95_ms": 69.67,
+        "p99_ms": 69.94,
+        "max_ms": 69.94,
+        "avg_payload_bytes": 45.0,
+        "sample_errors": []
+      },
+      "live_monitor": {
+        "name": "live_monitor",
+        "total": 5,
+        "success_2xx": 5,
+        "error_count": 0,
+        "status_codes": {
+          "200": 5
+        },
+        "duration_s": 0.033,
+        "rps": 153.6,
+        "mean_ms": 6.51,
+        "p50_ms": 6.56,
+        "p90_ms": 6.82,
+        "p95_ms": 6.82,
+        "p99_ms": 6.82,
+        "max_ms": 6.82,
+        "avg_payload_bytes": 29866.0,
+        "sample_errors": []
+      },
+      "submit": {
+        "name": "submit",
+        "total": 25,
+        "success_2xx": 25,
+        "error_count": 0,
+        "status_codes": {
+          "200": 25
+        },
+        "duration_s": 0.189,
+        "rps": 131.94,
+        "mean_ms": 108.06,
+        "p50_ms": 111.37,
+        "p90_ms": 133.34,
+        "p95_ms": 137.15,
+        "p99_ms": 187.18,
+        "max_ms": 187.18,
+        "avg_payload_bytes": 7485.0,
+        "sample_errors": []
+      },
+      "integrity": {
+        "expected": 25,
+        "candidates": 25,
+        "credentials": 25,
+        "submitted": 25,
+        "pass": true
+      }
+    },
+    {
+      "n_users": 50,
+      "login": {
+        "name": "login",
+        "total": 50,
+        "success_2xx": 50,
+        "error_count": 0,
+        "status_codes": {
+          "200": 50
+        },
+        "duration_s": 0.216,
+        "rps": 231.69,
+        "mean_ms": 121.43,
+        "p50_ms": 115.73,
+        "p90_ms": 189.99,
+        "p95_ms": 195.28,
+        "p99_ms": 198.9,
+        "max_ms": 198.9,
+        "avg_payload_bytes": 713.0,
+        "sample_errors": []
+      },
+      "start_exam": {
+        "name": "start_exam",
+        "total": 50,
+        "success_2xx": 50,
+        "error_count": 0,
+        "status_codes": {
+          "200": 50
+        },
+        "duration_s": 0.188,
+        "rps": 265.65,
+        "mean_ms": 108.21,
+        "p50_ms": 109.58,
+        "p90_ms": 163.67,
+        "p95_ms": 170.3,
+        "p99_ms": 175.24,
+        "max_ms": 175.24,
+        "avg_payload_bytes": 188.0,
+        "sample_errors": []
+      },
+      "exam_info": {
+        "name": "exam_info",
+        "total": 50,
+        "success_2xx": 50,
+        "error_count": 0,
+        "status_codes": {
+          "200": 50
+        },
+        "duration_s": 0.178,
+        "rps": 281.42,
+        "mean_ms": 96.86,
+        "p50_ms": 90.39,
+        "p90_ms": 148.11,
+        "p95_ms": 155.12,
+        "p99_ms": 165.58,
+        "max_ms": 165.58,
+        "avg_payload_bytes": 7060.0,
+        "sample_errors": []
+      },
+      "save_progress": {
+        "name": "save_progress",
+        "total": 50,
+        "success_2xx": 50,
+        "error_count": 0,
+        "status_codes": {
+          "200": 50
+        },
+        "duration_s": 0.188,
+        "rps": 265.79,
+        "mean_ms": 105.7,
+        "p50_ms": 99.91,
+        "p90_ms": 156.34,
+        "p95_ms": 165.0,
+        "p99_ms": 173.63,
+        "max_ms": 173.63,
+        "avg_payload_bytes": 143.0,
+        "sample_errors": []
+      },
+      "heartbeat": {
+        "name": "heartbeat",
+        "total": 50,
+        "success_2xx": 50,
+        "error_count": 0,
+        "status_codes": {
+          "200": 50
+        },
+        "duration_s": 0.151,
+        "rps": 331.32,
+        "mean_ms": 80.72,
+        "p50_ms": 75.47,
+        "p90_ms": 132.13,
+        "p95_ms": 137.73,
+        "p99_ms": 138.85,
+        "max_ms": 138.85,
+        "avg_payload_bytes": 45.0,
+        "sample_errors": []
+      },
+      "live_monitor": {
+        "name": "live_monitor",
+        "total": 5,
+        "success_2xx": 5,
+        "error_count": 0,
+        "status_codes": {
+          "200": 5
+        },
+        "duration_s": 0.041,
+        "rps": 120.86,
+        "mean_ms": 8.27,
+        "p50_ms": 8.31,
+        "p90_ms": 8.45,
+        "p95_ms": 8.45,
+        "p99_ms": 8.45,
+        "max_ms": 8.45,
+        "avg_payload_bytes": 59041.0,
+        "sample_errors": []
+      },
+      "submit": {
+        "name": "submit",
+        "total": 50,
+        "success_2xx": 50,
+        "error_count": 0,
+        "status_codes": {
+          "200": 50
+        },
+        "duration_s": 0.34,
+        "rps": 146.88,
+        "mean_ms": 181.06,
+        "p50_ms": 187.12,
+        "p90_ms": 261.48,
+        "p95_ms": 275.04,
+        "p99_ms": 333.21,
+        "max_ms": 333.21,
+        "avg_payload_bytes": 7485.0,
+        "sample_errors": []
+      },
+      "integrity": {
+        "expected": 50,
+        "candidates": 50,
+        "credentials": 50,
+        "submitted": 50,
+        "pass": true
+      }
+    },
+    {
+      "n_users": 100,
+      "login": {
+        "name": "login",
+        "total": 100,
+        "success_2xx": 100,
+        "error_count": 0,
+        "status_codes": {
+          "200": 100
+        },
+        "duration_s": 0.542,
+        "rps": 184.62,
+        "mean_ms": 287.06,
+        "p50_ms": 271.72,
+        "p90_ms": 460.45,
+        "p95_ms": 477.65,
+        "p99_ms": 485.17,
+        "max_ms": 506.98,
+        "avg_payload_bytes": 715.0,
+        "sample_errors": []
+      },
+      "start_exam": {
+        "name": "start_exam",
+        "total": 100,
+        "success_2xx": 100,
+        "error_count": 0,
+        "status_codes": {
+          "200": 100
+        },
+        "duration_s": 0.557,
+        "rps": 179.63,
+        "mean_ms": 303.33,
+        "p50_ms": 291.44,
+        "p90_ms": 473.27,
+        "p95_ms": 492.03,
+        "p99_ms": 510.24,
+        "max_ms": 536.83,
+        "avg_payload_bytes": 188.0,
+        "sample_errors": []
+      },
+      "exam_info": {
+        "name": "exam_info",
+        "total": 100,
+        "success_2xx": 100,
+        "error_count": 0,
+        "status_codes": {
+          "200": 100
+        },
+        "duration_s": 0.495,
+        "rps": 201.83,
+        "mean_ms": 266.98,
+        "p50_ms": 249.64,
+        "p90_ms": 425.27,
+        "p95_ms": 451.81,
+        "p99_ms": 462.59,
+        "max_ms": 479.5,
+        "avg_payload_bytes": 7061.0,
+        "sample_errors": []
+      },
+      "save_progress": {
+        "name": "save_progress",
+        "total": 100,
+        "success_2xx": 100,
+        "error_count": 0,
+        "status_codes": {
+          "200": 100
+        },
+        "duration_s": 0.546,
+        "rps": 183.3,
+        "mean_ms": 293.15,
+        "p50_ms": 289.73,
+        "p90_ms": 467.73,
+        "p95_ms": 490.03,
+        "p99_ms": 508.19,
+        "max_ms": 510.94,
+        "avg_payload_bytes": 143.0,
+        "sample_errors": []
+      },
+      "heartbeat": {
+        "name": "heartbeat",
+        "total": 100,
+        "success_2xx": 100,
+        "error_count": 0,
+        "status_codes": {
+          "200": 100
+        },
+        "duration_s": 0.499,
+        "rps": 200.48,
+        "mean_ms": 262.18,
+        "p50_ms": 255.69,
+        "p90_ms": 416.38,
+        "p95_ms": 449.52,
+        "p99_ms": 456.78,
+        "max_ms": 473.02,
+        "avg_payload_bytes": 45.0,
+        "sample_errors": []
+      },
+      "live_monitor": {
+        "name": "live_monitor",
+        "total": 5,
+        "success_2xx": 5,
+        "error_count": 0,
+        "status_codes": {
+          "200": 5
+        },
+        "duration_s": 0.065,
+        "rps": 77.05,
+        "mean_ms": 12.98,
+        "p50_ms": 12.85,
+        "p90_ms": 13.53,
+        "p95_ms": 13.53,
+        "p99_ms": 13.53,
+        "max_ms": 13.53,
+        "avg_payload_bytes": 117800.0,
+        "sample_errors": []
+      },
+      "submit": {
+        "name": "submit",
+        "total": 100,
+        "success_2xx": 100,
+        "error_count": 0,
+        "status_codes": {
+          "200": 100
+        },
+        "duration_s": 0.594,
+        "rps": 168.35,
+        "mean_ms": 319.89,
+        "p50_ms": 305.93,
+        "p90_ms": 509.78,
+        "p95_ms": 523.28,
+        "p99_ms": 529.61,
+        "max_ms": 557.88,
+        "avg_payload_bytes": 7485.0,
+        "sample_errors": []
+      },
+      "integrity": {
+        "expected": 100,
+        "candidates": 100,
+        "credentials": 100,
+        "submitted": 100,
+        "pass": true
+      }
+    },
+    {
+      "n_users": 150,
+      "login": {
+        "name": "login",
+        "total": 150,
+        "success_2xx": 150,
+        "error_count": 0,
+        "status_codes": {
+          "200": 150
+        },
+        "duration_s": 0.91,
+        "rps": 164.84,
+        "mean_ms": 467.93,
+        "p50_ms": 447.05,
+        "p90_ms": 765.62,
+        "p95_ms": 804.41,
+        "p99_ms": 853.5,
+        "max_ms": 878.7,
+        "avg_payload_bytes": 715.0,
+        "sample_errors": []
+      },
+      "start_exam": {
+        "name": "start_exam",
+        "total": 150,
+        "success_2xx": 150,
+        "error_count": 0,
+        "status_codes": {
+          "200": 150
+        },
+        "duration_s": 0.617,
+        "rps": 243.2,
+        "mean_ms": 377.36,
+        "p50_ms": 393.89,
+        "p90_ms": 516.24,
+        "p95_ms": 550.21,
+        "p99_ms": 565.66,
+        "max_ms": 575.0,
+        "avg_payload_bytes": 188.0,
+        "sample_errors": []
+      },
+      "exam_info": {
+        "name": "exam_info",
+        "total": 150,
+        "success_2xx": 150,
+        "error_count": 0,
+        "status_codes": {
+          "200": 150
+        },
+        "duration_s": 0.961,
+        "rps": 156.02,
+        "mean_ms": 494.71,
+        "p50_ms": 466.71,
+        "p90_ms": 805.03,
+        "p95_ms": 864.52,
+        "p99_ms": 923.97,
+        "max_ms": 954.27,
+        "avg_payload_bytes": 7061.0,
+        "sample_errors": []
+      },
+      "save_progress": {
+        "name": "save_progress",
+        "total": 150,
+        "success_2xx": 150,
+        "error_count": 0,
+        "status_codes": {
+          "200": 150
+        },
+        "duration_s": 0.988,
+        "rps": 151.87,
+        "mean_ms": 529.7,
+        "p50_ms": 513.04,
+        "p90_ms": 841.95,
+        "p95_ms": 870.64,
+        "p99_ms": 901.54,
+        "max_ms": 960.89,
+        "avg_payload_bytes": 143.0,
+        "sample_errors": []
+      },
+      "heartbeat": {
+        "name": "heartbeat",
+        "total": 150,
+        "success_2xx": 150,
+        "error_count": 0,
+        "status_codes": {
+          "200": 150
+        },
+        "duration_s": 0.923,
+        "rps": 162.48,
+        "mean_ms": 479.51,
+        "p50_ms": 463.29,
+        "p90_ms": 771.77,
+        "p95_ms": 805.54,
+        "p99_ms": 875.78,
+        "max_ms": 899.67,
+        "avg_payload_bytes": 45.0,
+        "sample_errors": []
+      },
+      "live_monitor": {
+        "name": "live_monitor",
+        "total": 5,
+        "success_2xx": 5,
+        "error_count": 0,
+        "status_codes": {
+          "200": 5
+        },
+        "duration_s": 0.092,
+        "rps": 54.08,
+        "mean_ms": 18.49,
+        "p50_ms": 18.07,
+        "p90_ms": 19.56,
+        "p95_ms": 19.56,
+        "p99_ms": 19.56,
+        "max_ms": 19.56,
+        "avg_payload_bytes": 176350.0,
+        "sample_errors": []
+      },
+      "submit": {
+        "name": "submit",
+        "total": 150,
+        "success_2xx": 150,
+        "error_count": 0,
+        "status_codes": {
+          "200": 150
+        },
+        "duration_s": 1.134,
+        "rps": 132.3,
+        "mean_ms": 586.61,
+        "p50_ms": 563.09,
+        "p90_ms": 961.93,
+        "p95_ms": 1030.03,
+        "p99_ms": 1104.34,
+        "max_ms": 1104.77,
+        "avg_payload_bytes": 7485.0,
+        "sample_errors": []
+      },
+      "integrity": {
+        "expected": 150,
+        "candidates": 150,
+        "credentials": 150,
+        "submitted": 150,
+        "pass": true
+      }
+    },
+    {
+      "n_users": 200,
+      "login": {
+        "name": "login",
+        "total": 200,
+        "success_2xx": 200,
+        "error_count": 0,
+        "status_codes": {
+          "200": 200
+        },
+        "duration_s": 1.184,
+        "rps": 168.85,
+        "mean_ms": 652.78,
+        "p50_ms": 642.24,
+        "p90_ms": 975.1,
+        "p95_ms": 1059.5,
+        "p99_ms": 1152.91,
+        "max_ms": 1161.32,
+        "avg_payload_bytes": 715.0,
+        "sample_errors": []
+      },
+      "start_exam": {
+        "name": "start_exam",
+        "total": 200,
+        "success_2xx": 200,
+        "error_count": 0,
+        "status_codes": {
+          "200": 200
+        },
+        "duration_s": 3.279,
+        "rps": 60.99,
+        "mean_ms": 1621.92,
+        "p50_ms": 1517.42,
+        "p90_ms": 2748.4,
+        "p95_ms": 2903.11,
+        "p99_ms": 3160.08,
+        "max_ms": 3202.67,
+        "avg_payload_bytes": 188.0,
+        "sample_errors": []
+      },
+      "exam_info": {
+        "name": "exam_info",
+        "total": 200,
+        "success_2xx": 200,
+        "error_count": 0,
+        "status_codes": {
+          "200": 200
+        },
+        "duration_s": 1.962,
+        "rps": 101.96,
+        "mean_ms": 1199.67,
+        "p50_ms": 1286.93,
+        "p90_ms": 1642.05,
+        "p95_ms": 1758.06,
+        "p99_ms": 1859.62,
+        "max_ms": 1921.59,
+        "avg_payload_bytes": 7061.0,
+        "sample_errors": []
+      },
+      "save_progress": {
+        "name": "save_progress",
+        "total": 200,
+        "success_2xx": 200,
+        "error_count": 0,
+        "status_codes": {
+          "200": 200
+        },
+        "duration_s": 1.892,
+        "rps": 105.73,
+        "mean_ms": 941.98,
+        "p50_ms": 884.37,
+        "p90_ms": 1590.99,
+        "p95_ms": 1681.16,
+        "p99_ms": 1806.95,
+        "max_ms": 1861.68,
+        "avg_payload_bytes": 143.0,
+        "sample_errors": []
+      },
+      "heartbeat": {
+        "name": "heartbeat",
+        "total": 200,
+        "success_2xx": 200,
+        "error_count": 0,
+        "status_codes": {
+          "200": 200
+        },
+        "duration_s": 1.69,
+        "rps": 118.32,
+        "mean_ms": 844.6,
+        "p50_ms": 821.79,
+        "p90_ms": 1417.27,
+        "p95_ms": 1496.34,
+        "p99_ms": 1608.19,
+        "max_ms": 1634.29,
+        "avg_payload_bytes": 45.0,
+        "sample_errors": []
+      },
+      "live_monitor": {
+        "name": "live_monitor",
+        "total": 5,
+        "success_2xx": 5,
+        "error_count": 0,
+        "status_codes": {
+          "200": 5
+        },
+        "duration_s": 0.11,
+        "rps": 45.43,
+        "mean_ms": 22.01,
+        "p50_ms": 22.02,
+        "p90_ms": 22.57,
+        "p95_ms": 22.57,
+        "p99_ms": 22.57,
+        "max_ms": 22.57,
+        "avg_payload_bytes": 234900.0,
+        "sample_errors": []
+      },
+      "submit": {
+        "name": "submit",
+        "total": 200,
+        "success_2xx": 200,
+        "error_count": 0,
+        "status_codes": {
+          "200": 200
+        },
+        "duration_s": 1.669,
+        "rps": 119.82,
+        "mean_ms": 909.85,
+        "p50_ms": 949.73,
+        "p90_ms": 1357.63,
+        "p95_ms": 1467.75,
+        "p99_ms": 1555.43,
+        "max_ms": 1627.87,
+        "avg_payload_bytes": 7485.0,
+        "sample_errors": []
+      },
+      "integrity": {
+        "expected": 200,
+        "candidates": 200,
+        "credentials": 200,
+        "submitted": 200,
+        "pass": true
+      }
+    }
+  ],
+  "concurrency_races": {
+    "dual_start_race": {
+      "requests": 50,
+      "ok_200": 50,
+      "timestamps_identical": true
+    },
+    "concurrent_autosave_occ": {
+      "requests": 100,
+      "ok_200": 100,
+      "lost_writes": 0
+    },
+    "concurrent_tab_switch_race": {
+      "students_tested": 5,
+      "accurately_auto_submitted_2_strikes": 5
+    },
+    "dual_submit_cas_race": {
+      "requests": 40,
+      "ok_200": 40,
+      "scores_identical": true,
+      "db_submission_rows": 25,
+      "expected_rows": 25
+    }
+  },
+  "heartbeat_comparison": {
+    "fixed_12s_single_cycle_100_users": {
+      "name": "heartbeat_12s_cadence_5s_window",
+      "total": 100,
+      "success_2xx": 100,
+      "error_count": 0,
+      "status_codes": {
+        "200": 100
+      },
+      "duration_s": 0.923,
+      "rps": 108.31,
+      "mean_ms": 464.82,
+      "p50_ms": 444.62,
+      "p90_ms": 775.51,
+      "p95_ms": 827.37,
+      "p99_ms": 868.27,
+      "max_ms": 890.47,
+      "avg_payload_bytes": 0,
+      "sample_errors": []
+    },
+    "buggy_1s_storm_3s_burst_100_users": {
+      "name": "heartbeat_1s_storm_3s_window",
+      "total": 300,
+      "success_2xx": 300,
+      "error_count": 0,
+      "status_codes": {
+        "200": 300
+      },
+      "duration_s": 3.003,
+      "rps": 99.89,
+      "mean_ms": 259.08,
+      "p50_ms": 202.59,
+      "p90_ms": 554.51,
+      "p95_ms": 625.83,
+      "p99_ms": 683.01,
+      "max_ms": 708.9,
+      "avg_payload_bytes": 0,
+      "sample_errors": []
+    }
+  }
+}

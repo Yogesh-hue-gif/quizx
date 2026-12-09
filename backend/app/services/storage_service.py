@@ -1,4 +1,5 @@
 import os
+import hashlib
 import logging
 from typing import Optional, Tuple
 from fastapi import HTTPException
@@ -9,9 +10,15 @@ logger = logging.getLogger(__name__)
 # Allowed MIME types and binary magic signatures
 MAGIC_SIGNATURES = {
     "pdf": [b"%PDF-"],
-    "docx": [b"PK\x03\x04"],
+    "zip_office": [b"PK\x03\x04"],
+    "png": [b"\x89PNG\r\n\x1a\n"],
+    "jpeg": [b"\xff\xd8\xff"],
+    "ole2": [b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"],
 }
-ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".csv"}
+ALLOWED_EXTENSIONS = {
+    ".pdf", ".docx", ".pptx", ".ppt", ".xlsx", ".xls", ".xlsm",
+    ".txt", ".csv", ".tsv", ".md", ".png", ".jpg", ".jpeg", ".webp"
+}
 MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024  # 15 Megabytes
 
 class StorageService:
@@ -51,10 +58,22 @@ class StorageService:
         if ext == ".pdf":
             if not any(content.startswith(sig) for sig in MAGIC_SIGNATURES["pdf"]):
                 raise HTTPException(status_code=400, detail="Invalid PDF file: Corrupt or spoofed header")
-        elif ext == ".docx":
-            if not any(content.startswith(sig) for sig in MAGIC_SIGNATURES["docx"]):
-                raise HTTPException(status_code=400, detail="Invalid DOCX file: Corrupt or spoofed header")
-        elif ext in [".txt", ".csv"]:
+        elif ext in {".docx", ".pptx", ".xlsx", ".xlsm"}:
+            if not any(content.startswith(sig) for sig in MAGIC_SIGNATURES["zip_office"]):
+                raise HTTPException(status_code=400, detail=f"Invalid {ext.upper()} file: Corrupt or spoofed header")
+        elif ext in {".ppt", ".xls"}:
+            if not any(content.startswith(sig) for sig in MAGIC_SIGNATURES["ole2"]):
+                raise HTTPException(status_code=400, detail=f"Invalid {ext.upper()} file: Corrupt or spoofed header")
+        elif ext == ".png":
+            if not any(content.startswith(sig) for sig in MAGIC_SIGNATURES["png"]):
+                raise HTTPException(status_code=400, detail="Invalid PNG image: Corrupt or spoofed header")
+        elif ext in {".jpg", ".jpeg"}:
+            if not any(content.startswith(sig) for sig in MAGIC_SIGNATURES["jpeg"]):
+                raise HTTPException(status_code=400, detail="Invalid JPEG image: Corrupt or spoofed header")
+        elif ext == ".webp":
+            if not (content.startswith(b"RIFF") and b"WEBP" in content[:16]):
+                raise HTTPException(status_code=400, detail="Invalid WEBP image: Corrupt or spoofed header")
+        elif ext in {".txt", ".csv", ".tsv", ".md"}:
             # Ensure text file does not contain embedded null bytes (common in binary executables)
             if b"\x00" in content[:2048]:
                 raise HTTPException(status_code=400, detail="Invalid text document: Binary data detected")

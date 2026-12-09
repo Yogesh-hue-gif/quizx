@@ -61,10 +61,10 @@ export default function LiveProctoringModal({
 
   // Real-time WebSocket connection to proctoring telemetry channel
   useEffect(() => {
-    if (!targetExamId) return;
+    if (!targetExamId || !token) return;
     let ws: WebSocket | null = null;
     try {
-      const wsUrl = getWebSocketUrl(`/api/v1/attempts/ws/teacher/${targetExamId}`);
+      const wsUrl = getWebSocketUrl(`/api/v1/attempts/ws/teacher/${targetExamId}?token=${encodeURIComponent(token)}`);
       ws = new WebSocket(wsUrl);
 
       ws.onmessage = (event) => {
@@ -86,7 +86,7 @@ export default function LiveProctoringModal({
     return () => {
       if (ws) ws.close();
     };
-  }, [targetExamId]);
+  }, [targetExamId, token]);
 
   useEffect(() => {
     if (!token || !targetExamId) return;

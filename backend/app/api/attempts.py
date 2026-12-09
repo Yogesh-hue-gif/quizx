@@ -362,8 +362,23 @@ def login_student(login_in: ExamLogin, exam_code: str, db: Session = Depends(get
             grading_status="COMPLETED"
         )
         db.add(sub)
-        db.commit()
-        db.refresh(sub)
+        try:
+            db.commit()
+            db.refresh(sub)
+        except Exception:
+            db.rollback()
+            if cand:
+                sub = db.query(ExamSubmission).filter(
+                    ExamSubmission.exam_id == exam.id,
+                    ExamSubmission.candidate_id == cand.id
+                ).order_by(ExamSubmission.attempt_number.desc()).first()
+            if not sub and cred:
+                sub = db.query(ExamSubmission).filter(
+                    ExamSubmission.exam_id == exam.id,
+                    ExamSubmission.credential_id == cred.id
+                ).order_by(ExamSubmission.attempt_number.desc()).first()
+            if not sub:
+                raise HTTPException(status_code=500, detail="Failed to initialize exam session")
     else:
         if cand and not sub.candidate_id:
             sub.candidate_id = cand.id
@@ -560,8 +575,21 @@ def start_exam(
                 "attempt_number": sub.attempt_number or 1
             }
 
-        # Authoritative server start
+        # Authoritative server start (honor custom reattempt duration if recorded in AuditLog)
         exam_duration = exam.duration_minutes or 30
+        if (sub.attempt_number or 1) > 1 and sub.candidate_id:
+            from app.models.exam import AuditLog
+            reattempt_logs = db.query(AuditLog).filter(
+                AuditLog.action == "REATTEMPT_GRANTED"
+            ).order_by(AuditLog.timestamp.desc()).limit(20).all()
+            for rlog in reattempt_logs:
+                try:
+                    d = json.loads(rlog.details) if rlog.details else {}
+                    if d.get("new_submission_id") == sub.id and d.get("allocated_duration_minutes"):
+                        exam_duration = int(d["allocated_duration_minutes"])
+                        break
+                except Exception:
+                    pass
         deadline = min(now + timedelta(minutes=exam_duration), exam_end)
 
         sub.status = "started"
@@ -592,7 +620,7 @@ def get_exam_info(
     sub = get_submission_by_token(actual_token, db)
     exam = sub.exam
     
-    is_completed = sub.status in ["submitted", "auto_submitted"]
+    is_completed = sub.status in ["submitted", "auto_submitted", "graded"]
     evaluated_answers = json.loads(sub.answers_json) if (is_completed and sub.answers_json) else {}
     
     # Strip answers from questions payload before serving to student if in active exam!
@@ -718,7 +746,7 @@ def process_exam_submission(sub: ExamSubmission, db: Session, auto_submitted: bo
                 for attempt in range(2):
                     try:
                         ai_grade = ai_service.evaluate_subjective_answer(
-                            question_text=q["question_text"],
+                            question_text=q.get("question_text") or q.get("question", "Question"),
                             student_answer=str(student_ans),
                             correct_rubric=correct_ans # holds model guidelines
                         )
@@ -749,7 +777,7 @@ def process_exam_submission(sub: ExamSubmission, db: Session, auto_submitted: bo
             evaluation_status = "COMPLETED"
             
         evaluated_responses[q_id] = {
-            "question_text": q["question_text"],
+            "question_text": q.get("question_text") or q.get("question", "Question"),
             "selected_answer": student_ans,
             "correct_answer": correct_ans,
             "is_correct": is_correct,
@@ -883,7 +911,7 @@ def create_teacher_preview_session(
     Creates a temporary Sandbox Simulation session token for an instructor
     to test-run any assessment as a student without mutating real student stats.
     """
-    query = db.query(Exam)
+    query = db.query(Exam).filter(Exam.is_deleted == False)
     if exam_id:
         exam = query.filter(Exam.id == exam_id).first()
     elif exam_code:
@@ -893,6 +921,11 @@ def create_teacher_preview_session(
         
     if not exam:
         raise HTTPException(status_code=404, detail="Assessment not found")
+
+    if current_user.role != "super_admin":
+        teacher_ws_ids = [m.workspace_id for m in db.query(WorkspaceMember).filter(WorkspaceMember.user_id == current_user.id).all()]
+        if not (exam.created_by == current_user.id or (exam.workspace_id and exam.workspace_id in teacher_ws_ids)):
+            raise HTTPException(status_code=403, detail="Access denied to preview this assessment")
         
     token_expire = now_utc() + timedelta(hours=3)
     payload = {
@@ -1011,19 +1044,33 @@ def direct_start_for_student(
     if cand:
         sub = db.query(ExamSubmission).filter(
             ExamSubmission.exam_id == exam.id,
-            ExamSubmission.candidate_id == cand.id
-        ).first()
+            ExamSubmission.candidate_id == cand.id,
+            ExamSubmission.status.in_(["not_started", "started", "in_progress", "submitting"])
+        ).order_by(ExamSubmission.attempt_number.desc()).first()
+        if not sub:
+            sub = db.query(ExamSubmission).filter(
+                ExamSubmission.exam_id == exam.id,
+                ExamSubmission.candidate_id == cand.id
+            ).order_by(ExamSubmission.attempt_number.desc()).first()
     if not sub:
         sub = db.query(ExamSubmission).filter(
             ExamSubmission.exam_id == exam.id,
-            ExamSubmission.credential_id == cred.id
-        ).first()
+            ExamSubmission.credential_id == cred.id,
+            ExamSubmission.status.in_(["not_started", "started", "in_progress", "submitting"])
+        ).order_by(ExamSubmission.attempt_number.desc()).first()
+        if not sub:
+            sub = db.query(ExamSubmission).filter(
+                ExamSubmission.exam_id == exam.id,
+                ExamSubmission.credential_id == cred.id
+            ).order_by(ExamSubmission.attempt_number.desc()).first()
 
     if not sub:
         sub = ExamSubmission(
             exam_id=exam.id,
             candidate_id=cand.id if cand else (cred.candidate_id if cred else None),
             credential_id=cred.id,
+            attempt_number=1,
+            is_counted_for_result=True,
             status="not_started",
             started_at=None,
             deadline_at=None,
@@ -1033,8 +1080,23 @@ def direct_start_for_student(
             grading_status="COMPLETED"
         )
         db.add(sub)
-        db.commit()
-        db.refresh(sub)
+        try:
+            db.commit()
+            db.refresh(sub)
+        except Exception:
+            db.rollback()
+            if cand:
+                sub = db.query(ExamSubmission).filter(
+                    ExamSubmission.exam_id == exam.id,
+                    ExamSubmission.candidate_id == cand.id
+                ).order_by(ExamSubmission.attempt_number.desc()).first()
+            if not sub:
+                sub = db.query(ExamSubmission).filter(
+                    ExamSubmission.exam_id == exam.id,
+                    ExamSubmission.credential_id == cred.id
+                ).order_by(ExamSubmission.attempt_number.desc()).first()
+            if not sub:
+                raise HTTPException(status_code=500, detail="Failed to initialize exam session")
     else:
         if cand and not sub.candidate_id:
             sub.candidate_id = cand.id
@@ -1082,97 +1144,102 @@ def save_progress(
     """Persists responses dynamically; uses server-controlled optimistic concurrency; auto-submits if deadline passed."""
     actual_token = resolve_exam_token(token, authorization)
     sub = get_submission_by_token(actual_token, db)
-    if sub.status in ["submitted", "auto_submitted", "submitting", "graded"]:
-        raise HTTPException(status_code=400, detail="Cannot save progress on submitted exam")
+
+    lock = get_start_exam_lock(f"save_{sub.id}")
+    with lock:
+        db.expire_all()
+        sub = db.query(ExamSubmission).filter(ExamSubmission.id == sub.id).first() or sub
+        if sub.status in ["submitted", "auto_submitted", "submitting", "graded"]:
+            raise HTTPException(status_code=400, detail="Cannot save progress on submitted exam")
+            
+        now = now_utc()
+        exam = sub.exam
+        exam_duration = exam.duration_minutes or 30
+        allowed_end = to_utc_instant(exam.end_time) or (now + timedelta(minutes=exam_duration))
+        started_instant = to_utc_instant(sub.started_at) or now
+        sub_deadline = to_utc_instant(sub.deadline_at)
+        deadline = sub_deadline or min(started_instant + timedelta(minutes=exam_duration), allowed_end)
+
+        if now >= deadline:
+            # Strict deadline enforcement: do not accept late incoming answers! Auto-submit whatever was on record before deadline.
+            return process_exam_submission(sub, db, auto_submitted=True)
+
+        incoming_answers = dict(progress)
+        expected_version = incoming_answers.pop("expected_version", None)
+        client_version = incoming_answers.pop("_version", None)
+        client_ts = incoming_answers.pop("_client_timestamp", None)
         
-    now = now_utc()
-    exam = sub.exam
-    exam_duration = exam.duration_minutes or 30
-    allowed_end = to_utc_instant(exam.end_time) or (now + timedelta(minutes=exam_duration))
-    started_instant = to_utc_instant(sub.started_at) or now
-    sub_deadline = to_utc_instant(sub.deadline_at)
-    deadline = sub_deadline or min(started_instant + timedelta(minutes=exam_duration), allowed_end)
+        existing_answers = json.loads(sub.answers_json) if sub.answers_json else {}
+        if not isinstance(existing_answers, dict):
+            existing_answers = {}
+        stored_meta = existing_answers.get("_meta", {}) if isinstance(existing_answers, dict) else {}
+        last_saved_ts = stored_meta.get("last_answer_timestamp", 0)
+        current_ver = sub.answer_version or 0
 
-    if now >= deadline:
-        # Strict deadline enforcement: do not accept late incoming answers! Auto-submit whatever was on record before deadline.
-        return process_exam_submission(sub, db, auto_submitted=True)
-
-    incoming_answers = dict(progress)
-    expected_version = incoming_answers.pop("expected_version", None)
-    client_version = incoming_answers.pop("_version", None)
-    client_ts = incoming_answers.pop("_client_timestamp", None)
-    
-    existing_answers = json.loads(sub.answers_json) if sub.answers_json else {}
-    if not isinstance(existing_answers, dict):
-        existing_answers = {}
-    stored_meta = existing_answers.get("_meta", {}) if isinstance(existing_answers, dict) else {}
-    last_saved_ts = stored_meta.get("last_answer_timestamp", 0)
-    current_ver = sub.answer_version or 0
-
-    # 1. Monotonic client sequence check
-    if client_version is not None and int(client_version) < current_ver:
-        return {
-            "saved": False,
-            "conflict": True,
-            "discarded": True,
-            "server_version": current_ver,
-            "version": current_ver,
-            "message": "Stale autosave version discarded.",
-            "time_remaining_seconds": max(0, int((deadline - now).total_seconds()))
-        }
-
-    # 2. Client timestamp out-of-order safeguard
-    if client_ts is not None and float(client_ts) < float(last_saved_ts):
-        return {
-            "saved": False,
-            "conflict": True,
-            "discarded": True,
-            "server_version": current_ver,
-            "version": current_ver,
-            "message": "Stale autosave discarded.",
-            "time_remaining_seconds": max(0, int((deadline - now).total_seconds()))
-        }
-
-    # 3. Explicit Optimistic Concurrency check (Phase 5)
-    if expected_version is not None:
-        try:
-            expected_ver_int = int(expected_version)
-        except (ValueError, TypeError):
-            expected_ver_int = -1
-        if expected_ver_int != current_ver:
+        # 1. Monotonic client sequence check
+        if client_version is not None and int(client_version) < current_ver:
             return {
                 "saved": False,
                 "conflict": True,
                 "discarded": True,
                 "server_version": current_ver,
                 "version": current_ver,
-                "message": f"Autosave conflict: expected version {expected_version} does not match server version {current_ver}.",
+                "message": "Stale autosave version discarded.",
                 "time_remaining_seconds": max(0, int((deadline - now).total_seconds()))
             }
 
-    merged_answers = {**existing_answers, **incoming_answers}
-    target_ver = max(current_ver, int(client_version or current_ver)) + 1
-    stored_meta["version"] = target_ver
-    if client_ts is not None:
-        stored_meta["last_answer_timestamp"] = float(client_ts)
-    merged_answers["_meta"] = stored_meta
+        # 2. Client timestamp out-of-order safeguard
+        if client_ts is not None and float(client_ts) < float(last_saved_ts):
+            return {
+                "saved": False,
+                "conflict": True,
+                "discarded": True,
+                "server_version": current_ver,
+                "version": current_ver,
+                "message": "Stale autosave discarded.",
+                "time_remaining_seconds": max(0, int((deadline - now).total_seconds()))
+            }
 
-    sub.answers_json = json.dumps(merged_answers)
-    sub.answer_version = target_ver
-    sub.last_seen_at = now
-    sub.updated_at = now
-    db.commit()
-    db.refresh(sub)
+        # 3. Explicit Optimistic Concurrency check (Phase 5)
+        if expected_version is not None:
+            try:
+                expected_ver_int = int(expected_version)
+            except (ValueError, TypeError):
+                expected_ver_int = -1
+            if expected_ver_int != current_ver:
+                return {
+                    "saved": False,
+                    "conflict": True,
+                    "discarded": True,
+                    "server_version": current_ver,
+                    "version": current_ver,
+                    "message": f"Autosave conflict: expected version {expected_version} does not match server version {current_ver}.",
+                    "time_remaining_seconds": max(0, int((deadline - now).total_seconds()))
+                }
 
-    return {
-        "saved": True,
-        "conflict": False,
-        "discarded": False,
-        "message": "Progress auto-saved.",
-        "version": sub.answer_version,
-        "server_version": sub.answer_version,
-        "time_remaining_seconds": max(0, int((deadline - now).total_seconds()))
-    }
+        merged_answers = {**existing_answers, **incoming_answers}
+        target_ver = max(current_ver, int(client_version or current_ver)) + 1
+        stored_meta["version"] = target_ver
+        if client_ts is not None:
+            stored_meta["last_answer_timestamp"] = float(client_ts)
+        merged_answers["_meta"] = stored_meta
+
+        sub.answers_json = json.dumps(merged_answers)
+        sub.answer_version = target_ver
+        sub.last_seen_at = now
+        sub.updated_at = now
+        db.commit()
+        db.refresh(sub)
+
+        return {
+            "saved": True,
+            "conflict": False,
+            "discarded": False,
+            "message": "Progress auto-saved.",
+            "version": sub.answer_version,
+            "server_version": sub.answer_version,
+            "time_remaining_seconds": max(0, int((deadline - now).total_seconds()))
+        }
 
 async def handle_violation_logic(sub: ExamSubmission, violation: ViolationReport, db: Session) -> dict:
     """
@@ -1192,151 +1259,156 @@ async def handle_violation_logic(sub: ExamSubmission, violation: ViolationReport
       - Broadcast final state to teacher live monitor
     """
     server_now = now_utc()
-    
-    # Check if already submitted/auto-submitted/graded
-    if sub.status in ["submitted", "auto_submitted", "graded"]:
-        return {
-            "action": "already_submitted",
-            "status": sub.status,
-            "force_submit": True,
-            "reason": sub.auto_submit_reason or "TAB_SWITCH",
-            "violation_count": sub.tab_switch_count or 0,
-            "message": "Exam already finalized."
-        }
+    lock = get_start_exam_lock(f"violation_{sub.id}")
+    with lock:
+        db.expire_all()
+        sub = db.query(ExamSubmission).filter(ExamSubmission.id == sub.id).first() or sub
 
-    # Idempotency check: if client_event_id already recorded for this submission
-    if violation.client_event_id:
-        existing_event = db.query(ProctoringLog).filter(
+        # Check if already submitted/auto-submitted/graded
+        if sub.status in ["submitted", "auto_submitted", "graded"]:
+            return {
+                "action": "already_submitted",
+                "status": sub.status,
+                "force_submit": True,
+                "reason": sub.auto_submit_reason or "TAB_SWITCH",
+                "violation_count": sub.tab_switch_count or 0,
+                "message": "Exam already finalized."
+            }
+
+        # Idempotency check: if client_event_id already recorded for this submission
+        if violation.client_event_id:
+            existing_event = db.query(ProctoringLog).filter(
+                ProctoringLog.submission_id == sub.id,
+                ProctoringLog.client_event_id == violation.client_event_id
+            ).first()
+            if existing_event:
+                return {
+                    "action": "ignored_duplicate",
+                    "status": sub.status,
+                    "force_submit": sub.status in ["submitted", "auto_submitted", "graded"],
+                    "reason": sub.auto_submit_reason,
+                    "violation_count": sub.tab_switch_count or 0,
+                    "message": "Duplicate violation event ignored."
+                }
+
+        # Query current count of tab_switch violations for this submission
+        current_tab_switches = db.query(func.count(ProctoringLog.id)).filter(
             ProctoringLog.submission_id == sub.id,
-            ProctoringLog.client_event_id == violation.client_event_id
-        ).first()
-        if existing_event:
+            ProctoringLog.event_type == "tab_switch"
+        ).scalar() or 0
+        new_count = current_tab_switches + 1
+
+        # Persist the violation log
+        client_ts = None
+        if violation.occurred_at:
+            try:
+                client_ts = to_utc_instant(violation.occurred_at)
+            except Exception:
+                pass
+
+        details_str = json.dumps(violation.metadata) if violation.metadata else f"Tab switch violation #{new_count} detected via {violation.source or 'browser_visibility'}"
+
+        log = ProctoringLog(
+            submission_id=sub.id,
+            candidate_id=sub.candidate_id,
+            exam_id=sub.exam_id,
+            event_type="tab_switch",
+            event_details=details_str,
+            client_event_id=violation.client_event_id,
+            source=violation.source or "browser_visibility",
+            client_timestamp=client_ts,
+            timestamp=server_now
+        )
+        db.add(log)
+        sub.tab_switch_count = new_count
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            sub = db.query(ExamSubmission).filter(ExamSubmission.id == sub.id).first()
             return {
                 "action": "ignored_duplicate",
-                "status": sub.status,
-                "force_submit": sub.status in ["submitted", "auto_submitted", "graded"],
-                "reason": sub.auto_submit_reason,
-                "violation_count": sub.tab_switch_count or 0,
+                "status": sub.status if sub else "started",
+                "force_submit": sub.status in ["submitted", "auto_submitted", "graded"] if sub else False,
+                "reason": sub.auto_submit_reason if sub else None,
+                "violation_count": sub.tab_switch_count if sub else 0,
                 "message": "Duplicate violation event ignored."
             }
 
-    # Query current count of tab_switch violations for this submission
-    current_tab_switches = db.query(func.count(ProctoringLog.id)).filter(
-        ProctoringLog.submission_id == sub.id,
-        ProctoringLog.event_type == "tab_switch"
-    ).scalar() or 0
-    new_count = current_tab_switches + 1
+        # Resolve candidate details for live broadcast
+        cand_name = "Candidate"
+        roll_no = ""
+        if sub.candidate:
+            cand_name = sub.candidate.name_snapshot
+            roll_no = sub.candidate.roll_number_snapshot or ""
+        elif sub.credential and sub.credential.student and sub.credential.student.user:
+            cand_name = sub.credential.student.user.full_name
+            roll_no = sub.credential.student.roll_number or ""
 
-    # Persist the violation log
-    client_ts = None
-    if violation.occurred_at:
-        try:
-            client_ts = to_utc_instant(violation.occurred_at)
-        except Exception:
-            pass
-
-    details_str = json.dumps(violation.metadata) if violation.metadata else f"Tab switch violation #{new_count} detected via {violation.source or 'browser_visibility'}"
-
-    log = ProctoringLog(
-        submission_id=sub.id,
-        candidate_id=sub.candidate_id,
-        exam_id=sub.exam_id,
-        event_type="tab_switch",
-        event_details=details_str,
-        client_event_id=violation.client_event_id,
-        source=violation.source or "browser_visibility",
-        client_timestamp=client_ts,
-        timestamp=server_now
-    )
-    db.add(log)
-    sub.tab_switch_count = new_count
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        sub = db.query(ExamSubmission).filter(ExamSubmission.id == sub.id).first()
-        return {
-            "action": "ignored_duplicate",
-            "status": sub.status if sub else "started",
-            "force_submit": sub.status in ["submitted", "auto_submitted", "graded"] if sub else False,
-            "reason": sub.auto_submit_reason if sub else None,
-            "violation_count": sub.tab_switch_count if sub else 0,
-            "message": "Duplicate violation event ignored."
-        }
-
-    # Resolve candidate details for live broadcast
-    cand_name = "Candidate"
-    roll_no = ""
-    if sub.candidate:
-        cand_name = sub.candidate.name_snapshot
-        roll_no = sub.candidate.roll_number_snapshot or ""
-    elif sub.credential and sub.credential.student and sub.credential.student.user:
-        cand_name = sub.credential.student.user.full_name
-        roll_no = sub.credential.student.roll_number or ""
-
-    if new_count == 1:
-        # Policy: FIRST TAB SWITCH -> Warning only, remain ACTIVE
-        await manager.broadcast_proctor_alert(
-            exam_id=sub.exam_id,
-            message={
-                "student_name": cand_name,
-                "roll_number": roll_no,
-                "event_type": "tab_switch",
-                "event_details": "Warning: Tab switch #1 recorded. Allowed switches remaining: 0",
-                "violation_count": 1,
-                "timestamp": to_iso_utc(server_now)
-            }
-        )
-        return {
-            "action": "warn",
-            "violation_count": 1,
-            "warning": "Warning: Tab switching is not allowed. One more tab switch will automatically submit your exam.",
-            "status": sub.status,
-            "allowed_switches_remaining": 0
-        }
-    else:
-        # Policy: SECOND TAB SWITCH -> Immediately AUTO_SUBMIT server-side
-        # Atomic DB state transition row lock
-        rows_updated = db.query(ExamSubmission).filter(
-            ExamSubmission.id == sub.id,
-            ExamSubmission.status.in_(["started", "in_progress", "submitting"])
-        ).update({
-            "status": "auto_submitted",
-            "submitted_at": server_now,
-            "auto_submit_reason": "TAB_SWITCH"
-        }, synchronize_session=False)
-        db.commit()
-
-        if rows_updated > 0:
-            eval_res = process_exam_submission(sub, db, auto_submitted=True, auto_submit_reason="TAB_SWITCH")
+        if new_count == 1:
+            # Policy: FIRST TAB SWITCH -> Warning only, remain ACTIVE
+            await manager.broadcast_proctor_alert(
+                exam_id=sub.exam_id,
+                message={
+                    "student_name": cand_name,
+                    "roll_number": roll_no,
+                    "event_type": "tab_switch",
+                    "event_details": "Warning: Tab switch #1 recorded. Allowed switches remaining: 0",
+                    "violation_count": 1,
+                    "timestamp": to_iso_utc(server_now)
+                }
+            )
             return {
-                "action": "auto_submit",
-                "violation_count": new_count,
-                "status": "auto_submitted",
-                "force_submit": True,
-                "reason": "TAB_SWITCH",
-                "message": "Exam automatically submitted due to tab switching.",
-                "result": eval_res
+                "action": "warn",
+                "violation_count": 1,
+                "warning": "Warning: Tab switching is not allowed. One more tab switch will automatically submit your exam.",
+                "status": sub.status,
+                "allowed_switches_remaining": 0
             }
         else:
-            # Already transitioned concurrently
-            db.rollback()
-            sub = db.query(ExamSubmission).filter(ExamSubmission.id == sub.id).first()
-            evaluated = json.loads(sub.answers_json) if (sub and sub.answers_json) else {}
-            return {
-                "action": "auto_submit",
-                "violation_count": new_count,
-                "status": sub.status if sub else "auto_submitted",
-                "force_submit": True,
-                "reason": (sub.auto_submit_reason if sub else None) or "TAB_SWITCH",
-                "message": "Exam automatically submitted due to tab switching.",
-                "result": {
-                    "status": sub.status if sub else "auto_submitted",
-                    "score": sub.score if sub else 0.0,
-                    "percentage": sub.percentage if sub else 0.0,
-                    "evaluated_answers": evaluated
+            # Policy: SECOND TAB SWITCH -> Immediately AUTO_SUBMIT server-side
+            # Atomic DB state transition row lock
+            rows_updated = db.query(ExamSubmission).filter(
+                ExamSubmission.id == sub.id,
+                ExamSubmission.status.in_(["not_started", "started", "in_progress", "submitting"])
+            ).update({
+                "status": "auto_submitted",
+                "submitted_at": server_now,
+                "auto_submit_reason": "TAB_SWITCH"
+            }, synchronize_session=False)
+            db.commit()
+
+            if rows_updated > 0:
+                db.refresh(sub)
+                eval_res = process_exam_submission(sub, db, auto_submitted=True, auto_submit_reason="TAB_SWITCH")
+                return {
+                    "action": "auto_submit",
+                    "violation_count": new_count,
+                    "status": "auto_submitted",
+                    "force_submit": True,
+                    "reason": "TAB_SWITCH",
+                    "message": "Exam automatically submitted due to tab switching.",
+                    "result": eval_res
                 }
-            }
+            else:
+                # Already transitioned concurrently
+                db.rollback()
+                sub = db.query(ExamSubmission).filter(ExamSubmission.id == sub.id).first()
+                evaluated = json.loads(sub.answers_json) if (sub and sub.answers_json) else {}
+                return {
+                    "action": "auto_submit",
+                    "violation_count": new_count,
+                    "status": sub.status if sub else "auto_submitted",
+                    "force_submit": True,
+                    "reason": (sub.auto_submit_reason if sub else None) or "TAB_SWITCH",
+                    "message": "Exam automatically submitted due to tab switching.",
+                    "result": {
+                        "status": sub.status if sub else "auto_submitted",
+                        "score": sub.score if sub else 0.0,
+                        "percentage": sub.percentage if sub else 0.0,
+                        "evaluated_answers": evaluated
+                    }
+                }
 
 @router.post("/violation")
 async def report_violation_token(
@@ -1358,11 +1430,11 @@ async def report_violation_path(
     authorization: Optional[str] = Header(None),
     db: Session = Depends(get_db)
 ):
-    """Server-authoritative violation enforcement endpoint by submission ID or token."""
-    sub = db.query(ExamSubmission).filter(ExamSubmission.id == submission_id).first()
-    if not sub:
-        actual_token = resolve_exam_token(token, authorization)
-        sub = get_submission_by_token(actual_token, db)
+    """Server-authoritative violation enforcement endpoint bound strictly to authenticated exam session."""
+    actual_token = resolve_exam_token(token, authorization)
+    sub = get_submission_by_token(actual_token, db)
+    if str(sub.id) != str(submission_id):
+        raise HTTPException(status_code=403, detail="Access denied: submission mismatch")
     return await handle_violation_logic(sub, violation, db)
 
 @router.post("/heartbeat")
@@ -1562,6 +1634,10 @@ def submit_exam(
                 }
             raise HTTPException(status_code=409, detail="Exam submission currently processing. Please wait.")
 
+    # Refresh submission state after acquiring CAS lock so latest autosaves are preserved
+    if not str(sub.id).startswith("sim_"):
+        db.refresh(sub)
+
     now = now_utc()
     exam = sub.exam
     exam_duration = exam.duration_minutes or 30 if exam else 30
@@ -1574,11 +1650,21 @@ def submit_exam(
 
     is_late = now >= deadline
 
-    # Only accept new answers if submitted BEFORE or AT deadline
+    # Only accept new answers if submitted BEFORE or AT deadline; merge safely without wiping autosaved answers on empty payload
     if answers and not is_late:
-        final_answers = answers.get("answers") if isinstance(answers, dict) and "answers" in answers and isinstance(answers["answers"], dict) else answers
-        sub.answers_json = json.dumps(final_answers)
-        db.commit()
+        if isinstance(answers, dict) and "answers" in answers and isinstance(answers["answers"], dict):
+            final_answers = answers["answers"]
+        elif isinstance(answers, dict):
+            final_answers = {k: v for k, v in answers.items() if k not in ("proctoring_violations", "_meta", "_version", "_client_timestamp", "expected_version")}
+        else:
+            final_answers = {}
+        if final_answers:
+            existing_answers = json.loads(sub.answers_json) if sub.answers_json else {}
+            if not isinstance(existing_answers, dict):
+                existing_answers = {}
+            merged = {**existing_answers, **final_answers}
+            sub.answers_json = json.dumps(merged)
+            db.commit()
         
     try:
         return process_exam_submission(sub, db, auto_submitted=is_late)
@@ -1680,12 +1766,35 @@ async def websocket_student_endpoint(websocket: WebSocket, submission_id: str, t
     try:
         while True:
             data = await websocket.receive_text()
-            event = json.loads(data)
-            
+            try:
+                event = json.loads(data)
+            except Exception:
+                continue
+            if not isinstance(event, dict):
+                continue
+
+            ev_type = event.get("event_type", "unknown")
+            if ev_type == "tab_switch":
+                sub_obj = db.query(ExamSubmission).filter(ExamSubmission.id == submission_id).first()
+                if sub_obj:
+                    vr = ViolationReport(
+                        type="TAB_SWITCH",
+                        client_event_id=event.get("client_event_id"),
+                        occurred_at=to_iso_utc(now_utc()),
+                        source="websocket",
+                        metadata={"details": event.get("event_details", "")}
+                    )
+                    await handle_violation_logic(sub_obj, vr, db)
+                continue
+
             log = ProctoringLog(
                 submission_id=submission_id,
-                event_type=event.get("event_type", "unknown"),
-                event_details=event.get("event_details", "")
+                candidate_id=submission.candidate_id,
+                exam_id=exam_id,
+                event_type=ev_type,
+                event_details=event.get("event_details", ""),
+                source="websocket",
+                timestamp=now_utc()
             )
             db.add(log)
             db.commit()
@@ -1695,7 +1804,7 @@ async def websocket_student_endpoint(websocket: WebSocket, submission_id: str, t
                 message={
                     "student_name": cand_name,
                     "roll_number": roll_no,
-                    "event_type": event.get("event_type"),
+                    "event_type": ev_type,
                     "event_details": event.get("event_details"),
                     "timestamp": to_iso_utc(now_utc())
                 }

@@ -1,0 +1,42 @@
+
+> ai-examination-system-frontend@1.0.0 build
+> next build
+
+   ▲ Next.js 15.5.22
+   - Environments: .env.local, .env
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 1206ms
+   Skipping linting
+   Checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/12) ...
+   Generating static pages (3/12) 
+   Generating static pages (6/12) 
+   Generating static pages (9/12) 
+ ✓ Generating static pages (12/12)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                    9.12 kB         114 kB
+├ ○ /_not-found                             1 kB         103 kB
+├ ○ /dashboard/student                    119 kB         301 kB
+├ ○ /dashboard/teacher                   50.7 kB         232 kB
+├ ƒ /exam/[exam_code]                    17.4 kB         199 kB
+├ ƒ /exam/[exam_code]/instructions       12.4 kB         115 kB
+├ ○ /guide                                 654 B         103 kB
+├ ○ /login                                 166 B         117 kB
+├ ○ /portal                                650 B         103 kB
+├ ○ /register                              252 B         117 kB
+├ ○ /reset-password                      3.17 kB         105 kB
+└ ○ /verify-student                      3.94 kB         109 kB
++ First Load JS shared by all             102 kB
+  ├ chunks/255-fd23c1ca0966ed5f.js         46 kB
+  ├ chunks/4bd1b696-409494caf8c83275.js  54.2 kB
+  └ other shared chunks (total)          1.98 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

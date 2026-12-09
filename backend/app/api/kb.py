@@ -295,6 +295,7 @@ def generate_ai_questions(
 @router.get("/questions", response_model=List[QuestionResponse])
 def list_questions(
     db: Session = Depends(get_db),
+    current_user: User = Depends(teacher_required),
     subject_id: Optional[str] = None,
     difficulty: Optional[str] = None,
     is_approved: Optional[bool] = None
@@ -316,6 +317,7 @@ def list_bank_questions(
     difficulty: Optional[str] = None,
     search: Optional[str] = None,
     tags: Optional[str] = None,
+    current_user: User = Depends(teacher_required),
     db: Session = Depends(get_db)
 ):
     """Returns curated reusable Question Bank library."""
@@ -393,7 +395,7 @@ def save_question_to_bank(
     db: Session = Depends(get_db)
 ):
     """Marks an exam question as a persistent bank question."""
-    q = db.query(Question).filter(Question.id == question_id).first()
+    q = db.query(Question).filter(Question.id == question_id, Question.is_deleted == False).first()
     if not q:
         raise HTTPException(status_code=404, detail="Question not found")
     q.is_bank_question = True
@@ -409,7 +411,7 @@ def update_question(
     db: Session = Depends(get_db)
 ):
     """Updates question fields manually."""
-    q = db.query(Question).filter(Question.id == question_id).first()
+    q = db.query(Question).filter(Question.id == question_id, Question.is_deleted == False).first()
     if not q:
         raise HTTPException(status_code=404, detail="Question not found")
         
@@ -435,7 +437,7 @@ def approve_question(
     db: Session = Depends(get_db)
 ):
     """Approves a generated question for test builders."""
-    q = db.query(Question).filter(Question.id == question_id).first()
+    q = db.query(Question).filter(Question.id == question_id, Question.is_deleted == False).first()
     if not q:
         raise HTTPException(status_code=404, detail="Question not found")
     q.is_approved = True
@@ -450,7 +452,7 @@ def delete_question(
     db: Session = Depends(get_db)
 ):
     """Soft deletes a question."""
-    q = db.query(Question).filter(Question.id == question_id).first()
+    q = db.query(Question).filter(Question.id == question_id, Question.is_deleted == False).first()
     if not q:
         raise HTTPException(status_code=404, detail="Question not found")
     q.delete()

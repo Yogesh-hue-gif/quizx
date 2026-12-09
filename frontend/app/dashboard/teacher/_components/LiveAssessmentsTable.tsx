@@ -470,7 +470,7 @@ export default function LiveAssessmentsTable({
 
                         {/* Printable Question Paper PDF */}
                         <a
-                          href={`${API_V1}/exams/${exam.id}/pdf/question-paper`}
+                          href={`${API_V1}/exams/${exam.id}/pdf/question-paper?token=${encodeURIComponent(token || "")}`}
                           target="_blank"
                           rel="noreferrer"
                           className="p-1.5 rounded border border-[#E5E0D8] dark:border-[#292524] text-[#716D67] hover:text-[#242321] hover:bg-[#E5E0D8]/40 dark:hover:bg-[#292524]"

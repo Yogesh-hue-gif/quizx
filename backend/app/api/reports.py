@@ -55,7 +55,7 @@ def get_exam_analytics(
     now = now_utc()
     expired_subs = db.query(ExamSubmission).filter(
         ExamSubmission.exam_id == exam_id,
-        ExamSubmission.status.in_(["started", "in_progress", "submitting"]),
+        ExamSubmission.status.in_(["started", "in_progress"]),
         ExamSubmission.deadline_at != None,
         ExamSubmission.deadline_at <= now
     ).all()
@@ -67,7 +67,8 @@ def get_exam_analytics(
     total_credentials = db.query(ExamCredential).filter(ExamCredential.exam_id == exam_id).count()
     submissions = db.query(ExamSubmission).filter(
         ExamSubmission.exam_id == exam_id, 
-        ExamSubmission.status.in_(["submitted", "auto_submitted"])
+        ExamSubmission.status.in_(["submitted", "auto_submitted", "graded"]),
+        ExamSubmission.is_counted_for_result == True
     ).order_by(ExamSubmission.score.desc()).all()
     
     attendance_count = len(submissions)
@@ -191,6 +192,7 @@ def get_exam_analytics(
         if cand:
             cand_name = cand.name_snapshot
             cand_email = cand.email_snapshot or ""
+            cand_roll = cand.roll_number_snapshot or "N/A"
             cand_div = getattr(cand, 'division_snapshot', "") or ""
             cand_batch = getattr(cand, 'batch_snapshot', "") or ""
         elif student_obj and student_obj.user:
@@ -303,7 +305,8 @@ def export_exam_csv(
         
     submissions = db.query(ExamSubmission).filter(
         ExamSubmission.exam_id == exam_id, 
-        ExamSubmission.status.in_(["submitted", "auto_submitted"])
+        ExamSubmission.status.in_(["submitted", "auto_submitted", "graded"]),
+        ExamSubmission.is_counted_for_result == True
     ).order_by(ExamSubmission.score.desc()).all()
     
     exam_candidates = db.query(ExamCandidate).filter(ExamCandidate.exam_id == exam_id).all()
@@ -391,7 +394,8 @@ def get_my_progress(
     
     if student_ids:
         submissions = db.query(ExamSubmission).join(ExamCredential).filter(
-            ExamSubmission.status.in_(["submitted", "auto_submitted"]),
+            ExamSubmission.status.in_(["submitted", "auto_submitted", "graded"]),
+            ExamSubmission.is_counted_for_result == True,
             ExamCredential.student_id.in_(student_ids)
         ).order_by(ExamSubmission.submitted_at.asc()).all()
     else:
@@ -499,11 +503,12 @@ def get_my_submissions(
     or allows teachers/admins to inspect any student's quiz submissions.
     """
     is_teacher = current_user.role in ["teacher", "inst_admin", "super_admin"]
-    valid_statuses = ["submitted", "auto_submitted"]
+    valid_statuses = ["submitted", "auto_submitted", "graded"]
     
     if is_teacher and student_id:
         query = db.query(ExamSubmission).join(ExamCredential).join(Exam).filter(
             ExamSubmission.status.in_(valid_statuses),
+            ExamSubmission.is_counted_for_result == True,
             ExamCredential.student_id == student_id
         )
         if current_user.role != "super_admin":
@@ -514,7 +519,8 @@ def get_my_submissions(
         submissions = query.order_by(ExamSubmission.submitted_at.desc()).all()
     elif is_teacher:
         query = db.query(ExamSubmission).join(Exam).filter(
-            ExamSubmission.status.in_(valid_statuses)
+            ExamSubmission.status.in_(valid_statuses),
+            ExamSubmission.is_counted_for_result == True
         )
         if current_user.role != "super_admin":
             teacher_ws_ids = [m.workspace_id for m in db.query(WorkspaceMember).filter(WorkspaceMember.user_id == current_user.id).all()]
@@ -534,6 +540,7 @@ def get_my_submissions(
         if student_ids:
             submissions = db.query(ExamSubmission).join(ExamCredential).filter(
                 ExamSubmission.status.in_(valid_statuses),
+                ExamSubmission.is_counted_for_result == True,
                 ExamCredential.student_id.in_(student_ids)
             ).order_by(ExamSubmission.submitted_at.desc()).all()
         else:
@@ -595,7 +602,7 @@ def get_submission_detail(
     if not sub:
         raise HTTPException(status_code=404, detail="Submission record not found")
         
-    valid_statuses = ["submitted", "auto_submitted"]
+    valid_statuses = ["submitted", "auto_submitted", "graded"]
         
     # Check permissions
     if current_user.role == "student":
@@ -614,7 +621,8 @@ def get_submission_detail(
             
     # Load detailed evaluation answers from answers_json
     answers_data = json.loads(sub.answers_json) if sub.answers_json else {}
-    exam_questions = json.loads(sub.exam.questions_json) if sub.exam.questions_json else []
+    q_source = sub.questions_snapshot_json or (sub.exam.questions_json if sub.exam else None)
+    exam_questions = json.loads(q_source) if q_source else []
     
     # Format questions list for student review
     questions_list = []
@@ -747,20 +755,42 @@ def get_submission_detail(
 @router.get("/exams/{exam_id}/leaderboard")
 def get_leaderboard(
     exam_id: str,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Leaderboard ranking for a specific exam."""
+    exam = db.query(Exam).filter(Exam.id == exam_id, Exam.is_deleted == False).first()
+    if not exam:
+        raise HTTPException(status_code=404, detail="Exam not found")
+
+    if current_user.role in ["teacher", "inst_admin"]:
+        teacher_ws_ids = [m.workspace_id for m in db.query(WorkspaceMember).filter(WorkspaceMember.user_id == current_user.id).all()]
+        if not (exam.created_by == current_user.id or (exam.workspace_id and exam.workspace_id in teacher_ws_ids)):
+            raise HTTPException(status_code=403, detail="Access denied to this exam leaderboard")
+
     submissions = db.query(ExamSubmission).filter(
         ExamSubmission.exam_id == exam_id,
-        ExamSubmission.status.in_(["submitted", "auto_submitted"])
+        ExamSubmission.status.in_(["submitted", "auto_submitted", "graded"]),
+        ExamSubmission.is_counted_for_result == True
     ).order_by(ExamSubmission.score.desc()).all()
     
     board = []
     for rank, s in enumerate(submissions):
+        cand_name = "Guest"
+        roll_no = ""
+        if s.candidate:
+            cand_name = s.candidate.name_snapshot or "Candidate"
+            roll_no = s.candidate.roll_number_snapshot or ""
+        elif s.credential and s.credential.student and s.credential.student.user:
+            cand_name = s.credential.student.user.full_name
+            roll_no = s.credential.student.roll_number or ""
+        elif s.credential:
+            cand_name = s.credential.username
+
         board.append({
             "rank": rank + 1,
-            "student_name": s.credential.student.user.full_name if s.credential.student else "Guest",
-            "roll_number": s.credential.student.roll_number if s.credential.student else "",
+            "student_name": cand_name,
+            "roll_number": roll_no,
             "score": s.score,
             "percentage": s.percentage
         })
@@ -820,7 +850,8 @@ def export_printable_submission_response(
     exam_name = sub.exam.name
     subject_id = sub.exam.subject_id
     answers_data = json.loads(sub.answers_json) if sub.answers_json else {}
-    exam_questions = json.loads(sub.exam.questions_json) if (sub.exam and sub.exam.questions_json) else []
+    q_source = sub.questions_snapshot_json or (sub.exam.questions_json if sub.exam else None)
+    exam_questions = json.loads(q_source) if q_source else []
     
     # Map questions for fast lookup
     q_map = {q.get("id"): q for q in exam_questions if isinstance(q, dict) and "id" in q}
@@ -1363,7 +1394,7 @@ def get_submission_report_card_html(
         q_resp = responses.get(q_id, {})
         awarded = q_resp.get("score_awarded", 0.0)
         q_marks = q.get("marks", 1.0)
-        user_ans = q_resp.get("user_answer", "No response recorded")
+        user_ans = q_resp.get("selected_answer") or q_resp.get("user_answer") or "No response recorded"
         feedback = q_resp.get("ai_feedback") or q_resp.get("teacher_feedback") or "Evaluated"
         
         status_color = "#10B981" if awarded >= q_marks else "#F59E0B" if awarded > 0 else "#EF4444"

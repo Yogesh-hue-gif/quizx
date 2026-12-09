@@ -61,6 +61,7 @@ export default function ExamPortal() {
   const [deadlineIST, setDeadlineIST] = useState<string | null>(null);
   const lastSwitchRef = useRef<number>(0);
   const isSubmittingRef = useRef<boolean>(false);
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Local Storage Backup Key
   const backupKey = `eduquizx_backup_${examCode}`;
@@ -112,16 +113,43 @@ export default function ExamPortal() {
           setExamStatus("ended");
         }
 
-        // 3. Direct URL Guard: If student has a stored session token, verify start state
+        // 3. Direct URL Guard & Refresh Recovery: If student has a stored session token, verify start state
         const storedToken = examStore.sessionToken || (typeof window !== "undefined" ? sessionStorage.getItem(`exam_token_${examCode}`) : null);
         if (storedToken) {
           const verifyRes = await apiFetch(`/attempts/exam-info?token=${storedToken}`);
           if (verifyRes.ok) {
             const verifyData = await verifyRes.json();
+            if (verifyData.is_completed) {
+              setSubmittedResult({
+                status: verifyData.status,
+                score: verifyData.score,
+                total_marks: verifyData.total_marks,
+                percentage: verifyData.percentage,
+                is_passed: (verifyData.score || 0) >= 0,
+                evaluated_answers: verifyData.evaluated_answers,
+              });
+              setIsLogged(false);
+              return;
+            }
             if (verifyData.status === "not_started" || !verifyData.is_started) {
               router.replace(`/exam/${examCode}/instructions`);
               return;
             }
+            // Restore active session seamlessly on page reload
+            examStore.setExamSession(
+              storedToken,
+              verifyData.exam_name,
+              verifyData.duration_minutes,
+              verifyData.questions || [],
+              verifyData.saved_answers || {},
+              verifyData.time_remaining_seconds
+            );
+            if (verifyData.deadline_at_ist) {
+              setDeadlineIST(verifyData.deadline_at_ist);
+            } else if (verifyData.deadline_at) {
+              setDeadlineIST(formatISTTime(verifyData.deadline_at));
+            }
+            setIsLogged(true);
           }
         }
       } catch {
@@ -130,7 +158,7 @@ export default function ExamPortal() {
     };
 
     initExamPortal();
-  }, [examCode, isTeacherPreviewMode, authToken, authRole, examStore.sessionToken, router]);
+  }, [examCode, isTeacherPreviewMode, authToken, authRole, router]);
 
   // Pre-exam countdown timer
   useEffect(() => {
@@ -321,10 +349,17 @@ export default function ExamPortal() {
   const handleSubmitExam = async () => {
     if (isSubmittingRef.current || submittedResult || !examStore.sessionToken) return;
     isSubmittingRef.current = true;
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
     setLoading(true);
     try {
+      const currentAnswers = useExamStore.getState().answers;
+      const hasLocalAnswers = currentAnswers && Object.keys(currentAnswers).length > 0;
       const res = await apiFetch(`/attempts/submit?token=${examStore.sessionToken}`, {
         method: "POST",
+        ...(hasLocalAnswers ? { body: JSON.stringify({ answers: currentAnswers }) } : {}),
       });
       const data = await res.json();
       if (res.ok) {
@@ -354,9 +389,10 @@ export default function ExamPortal() {
 
   // Periodic Student Heartbeat & Server Authority Sync (Every 12s)
   const sendHeartbeat = useCallback(async () => {
-    if (isSubmittingRef.current || !examStore.sessionToken || isSimulation) return;
+    const activeToken = useExamStore.getState().sessionToken;
+    if (isSubmittingRef.current || !activeToken || isSimulation) return;
     try {
-      const res = await apiFetch(`/attempts/heartbeat?token=${examStore.sessionToken}`, {
+      const res = await apiFetch(`/attempts/heartbeat?token=${activeToken}`, {
         method: "POST",
       });
       if (res.ok) {
@@ -376,15 +412,18 @@ export default function ExamPortal() {
           setAutoSubmitReason(message);
           showToast(message, "warning");
           handleSubmitExam();
-        } else if (typeof data.time_remaining_seconds === "number" && Math.abs(examStore.timeRemainingSeconds - data.time_remaining_seconds) > 5) {
-          // Reconcile client timer drift with server clock
-          examStore.setTimeRemaining(data.time_remaining_seconds);
+        } else {
+          const localRemaining = useExamStore.getState().timeRemainingSeconds;
+          if (typeof data.time_remaining_seconds === "number" && Math.abs(localRemaining - data.time_remaining_seconds) > 5) {
+            // Reconcile client timer drift with server clock
+            examStore.setTimeRemaining(data.time_remaining_seconds);
+          }
         }
       }
     } catch {
       // Network temporary drop; client will retry next tick
     }
-  }, [examStore.sessionToken, isSimulation, examStore.timeRemainingSeconds]);
+  }, [isSimulation]);
 
   // Listeners for anti-cheat & tab-switches (disabled in teacher simulation)
   useEffect(() => {
@@ -575,26 +614,14 @@ export default function ExamPortal() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isLogged, currentIndex, examStore.questions, submittedResult, showConfirmModal]);
 
-  // Sync answer progress to database and LocalStorage backup
-  const saveAnswerState = async (qId: string, answer: any) => {
-    examStore.updateAnswer(qId, answer);
-    const updatedAnswers = { ...examStore.answers, [qId]: answer };
-
-    // Update LocalStorage Buffer
+  // Sync answer progress to database and LocalStorage backup (debounced for rapid typing)
+  const flushSaveProgress = async (answersSnapshot: Record<string, any>) => {
+    const activeToken = useExamStore.getState().sessionToken;
+    if (!activeToken || isSimulation) return;
     try {
-      localStorage.setItem(backupKey, JSON.stringify(updatedAnswers));
-    } catch {}
-
-    if (isSimulation) {
-      setSyncStatus("Synced");
-      return;
-    }
-
-    setSyncStatus("Saving...");
-    try {
-      const res = await apiFetch(`/attempts/save-progress?token=${examStore.sessionToken}`, {
+      const res = await apiFetch(`/attempts/save-progress?token=${activeToken}`, {
         method: "POST",
-        body: JSON.stringify(updatedAnswers),
+        body: JSON.stringify({ ...answersSnapshot, _client_timestamp: Date.now() }),
       });
       if (res.ok) {
         setSyncStatus("Synced");
@@ -608,6 +635,34 @@ export default function ExamPortal() {
       }
     } catch {
       setSyncStatus("Unsynced (Local)");
+    }
+  };
+
+  const saveAnswerState = async (qId: string, answer: any, debounceMs: number = 0) => {
+    examStore.updateAnswer(qId, answer);
+    const updatedAnswers = { ...useExamStore.getState().answers, [qId]: answer };
+
+    // Update LocalStorage Buffer
+    try {
+      localStorage.setItem(backupKey, JSON.stringify(updatedAnswers));
+    } catch {}
+
+    if (isSimulation) {
+      setSyncStatus("Synced");
+      return;
+    }
+
+    setSyncStatus("Saving...");
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
+    if (debounceMs > 0) {
+      autosaveTimerRef.current = setTimeout(() => {
+        flushSaveProgress(useExamStore.getState().answers);
+      }, debounceMs);
+    } else {
+      await flushSaveProgress(updatedAnswers);
     }
   };
 
@@ -1032,7 +1087,7 @@ export default function ExamPortal() {
                   <textarea
                     rows={6}
                     value={examStore.answers[currentQ.id] || ""}
-                    onChange={(e) => saveAnswerState(currentQ.id, e.target.value)}
+                    onChange={(e) => saveAnswerState(currentQ.id, e.target.value, 500)}
                     placeholder="Type your structured explanation, proofs, or calculations here..."
                     className="w-full bg-[#F7F4EF] dark:bg-[#141312] border border-[#E5E0D8] dark:border-[#292524] rounded-xl p-3 sm:p-4 text-xs sm:text-sm text-[#242321] dark:text-[#F5F5F4] focus:ring-1 focus:ring-[#C84B18] focus:outline-none"
                   />

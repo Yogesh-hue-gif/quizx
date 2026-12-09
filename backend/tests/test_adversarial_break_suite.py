@@ -390,12 +390,14 @@ async def test_student_removed_from_active_and_answering_after_submission_and_ti
 
     s1_login = await client.post(f"/api/v1/attempts/login?exam_code={exam_code}", json={"username": cred1.username, "password": cred1.password})
     token1 = s1_login.json()["token"]
+    await client.post(f"/api/v1/attempts/start-exam?token={token1}", json={"acknowledged": True})
     s2_login = await client.post(f"/api/v1/attempts/login?exam_code={exam_code}", json={"username": cred2.username, "password": cred2.password})
     token2 = s2_login.json()["token"]
+    await client.post(f"/api/v1/attempts/start-exam?token={token2}", json={"acknowledged": True})
 
     # Both ping heartbeat to appear active
-    await client.get("/api/v1/attempts/heartbeat", headers={"Authorization": f"Bearer {token1}"})
-    await client.get("/api/v1/attempts/heartbeat", headers={"Authorization": f"Bearer {token2}"})
+    await client.post("/api/v1/attempts/heartbeat", headers={"Authorization": f"Bearer {token1}"})
+    await client.post("/api/v1/attempts/heartbeat", headers={"Authorization": f"Bearer {token2}"})
 
     # Teacher checks monitor: both should be active
     mon1 = await client.get(f"/api/v1/exams/{exam_id}/live-monitor", headers=teacher_auth)

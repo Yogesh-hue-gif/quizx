@@ -279,21 +279,17 @@ class LoadTestSuite:
             db.refresh(exam)
             self.exam_id = exam.id
 
-            # 6. Snapshot candidates and generate deterministic credentials
+            # 6. Snapshot candidates (which automatically generates deterministic credentials)
             snapshot_candidates_for_exam(exam, directory.id, db)
             candidates = db.query(ExamCandidate).filter(ExamCandidate.exam_id == exam.id).all()
             assert len(candidates) == self.student_count, f"Expected {self.student_count} candidates, found {len(candidates)}"
 
-            expires_dt = now_dt + timedelta(hours=24)
             for idx, cand in enumerate(candidates, 1):
-                cred = ExamCredential(
-                    exam_id=exam.id,
-                    candidate_id=cand.id,
-                    username=f"student_{idx:03d}",
-                    password=f"pass_{idx:03d}!",
-                    expires_at=expires_dt
-                )
-                db.add(cred)
+                cred = db.query(ExamCredential).filter(
+                    ExamCredential.exam_id == exam.id,
+                    ExamCredential.candidate_id == cand.id
+                ).first()
+                assert cred is not None, f"Missing credential for candidate {cand.id}"
                 self.manifest.append({
                     "student_index": idx,
                     "candidate_id": cand.id,
@@ -351,13 +347,13 @@ class LoadTestSuite:
                     timeout=20.0
                 )
                 t1 = time.perf_counter()
-                metric.record(t1 - t0, status_code=resp.status_code)
                 if resp.status_code == 200:
+                    metric.record(t1 - t0, status_code=resp.status_code)
                     data = resp.json()
                     item["token"] = data.get("session_token") or data.get("token")
                     item["status"] = "logged_in"
                 else:
-                    metric.record(t1 - t0, error=f"HTTP {resp.status_code}: {resp.text[:100]}")
+                    metric.record(t1 - t0, status_code=resp.status_code, error=f"HTTP {resp.status_code}: {resp.text[:100]}")
             except Exception as e:
                 t1 = time.perf_counter()
                 metric.record(t1 - t0, error=str(e))
@@ -381,26 +377,42 @@ class LoadTestSuite:
         barrier = AsyncBarrier(len([s for s in self.manifest if s.get("token")]))
         active_students = [s for s in self.manifest if s.get("token")]
 
+        seen_sub_ids = set()
+        seen_lock = asyncio.Lock()
+
         async def load_worker(item: Dict[str, Any]):
             await barrier.wait()
             t0 = time.perf_counter()
             try:
+                # Start exam first to transition from not_started -> started
+                start_resp = await client.post(
+                    f"/api/v1/attempts/start-exam?token={item['token']}",
+                    json={"acknowledged": True},
+                    timeout=20.0
+                )
                 resp = await client.get(
                     f"/api/v1/attempts/exam-info?token={item['token']}",
                     timeout=20.0
                 )
                 t1 = time.perf_counter()
-                metric.record(t1 - t0, status_code=resp.status_code)
-                if resp.status_code == 200:
+                err_msg = None
+                if start_resp.status_code != 200:
+                    err_msg = f"start-exam HTTP {start_resp.status_code}"
+                elif resp.status_code == 200:
                     data = resp.json()
                     q_list = data.get("questions", [])
-                    # Verify question count and schema integrity
+                    sub_id = data.get("submission_id")
                     if len(q_list) != 32:
-                        metric.record(t1 - t0, error=f"Invalid question count: {len(q_list)} expected 32")
-                    # Verify student candidate identity
-                    cand_info = data.get("candidate", {})
-                    if cand_info.get("id") != item["candidate_id"]:
-                        metric.record(t1 - t0, error="Candidate ID mismatch! Cross-student contamination detected")
+                        err_msg = f"Invalid question count: {len(q_list)} expected 32"
+                    elif not sub_id:
+                        err_msg = "Missing submission_id in exam-info"
+                    else:
+                        async with seen_lock:
+                            if sub_id in seen_sub_ids:
+                                err_msg = "Duplicate submission_id! Cross-student contamination detected"
+                            seen_sub_ids.add(sub_id)
+                        item["submission_id"] = sub_id
+                metric.record(t1 - t0, status_code=resp.status_code, error=err_msg)
             except Exception as e:
                 t1 = time.perf_counter()
                 metric.record(t1 - t0, error=str(e))
@@ -813,10 +825,10 @@ class LoadTestSuite:
                 persisted_answers = json.loads(sub.answers_json) if sub.answers_json else {}
                 expected_ans = m_entry["expected_answers"]
 
-                # Verify objective answers persistence
-                for q_k, expected_val in expected_ans.items():
-                    if q_k in persisted_answers:
-                        ans_val = persisted_answers[q_k]
+                # Verify objective answers persistence (skip auto-submitted students who were halted early)
+                if m_entry.get("status") != "auto_submitted" and sub.status == "submitted":
+                    for q_k, expected_val in expected_ans.items():
+                        ans_val = persisted_answers.get(q_k)
                         if isinstance(ans_val, dict):
                             ans_val = ans_val.get("selected_answer", ans_val)
                         if ans_val != expected_val:

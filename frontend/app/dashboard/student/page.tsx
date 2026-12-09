@@ -542,7 +542,7 @@ export default function StudentDashboard() {
                         </div>
                         <div className="flex items-center gap-2">
                           <a
-                            href={`${API_V1}/reports/submission-detail/${sub.id}/printable`}
+                            href={`${API_V1}/reports/submission-detail/${sub.id}/printable?token=${encodeURIComponent(token || "")}`}
                             target="_blank"
                             rel="noreferrer"
                             onClick={(e) => e.stopPropagation()}
@@ -594,7 +594,7 @@ export default function StudentDashboard() {
                         
                         {/* Certificate Button */}
                         <a
-                          href={`${API_V1}/reports/submissions/${selectedSubDetail.submission_id}/certificate-html`}
+                          href={`${API_V1}/reports/submissions/${selectedSubDetail.submission_id}/certificate-html?token=${encodeURIComponent(token || "")}`}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-all shadow-2xs"
@@ -607,7 +607,7 @@ export default function StudentDashboard() {
 
                         {/* Report Card Button */}
                         <a
-                          href={`${API_V1}/reports/submissions/${selectedSubDetail.submission_id}/report-card-html`}
+                          href={`${API_V1}/reports/submissions/${selectedSubDetail.submission_id}/report-card-html?token=${encodeURIComponent(token || "")}`}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-800 dark:text-blue-300 border border-blue-500/30 hover:bg-blue-500/25 transition-all shadow-2xs"
